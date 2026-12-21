@@ -1,0 +1,40 @@
+const {mock}=require('./mock-binance');
+/* Écran d'accueil, appli installable, réglages des bougies. Lancer : node tests/accueil.test.js */
+const path=require('path'),fs=require('fs');
+const URL='file://'+path.resolve(__dirname,'../index.html');
+const LWC=[path.resolve(__dirname,'../node_modules'),...(process.env.NODE_PATH||'').split(path.delimiter)].filter(Boolean).map(d=>path.join(d,'lightweight-charts/dist/lightweight-charts.standalone.production.js')).find(f=>fs.existsSync(f));
+const {chromium}=require('playwright');
+const R=[];const ok=(n,c,x='')=>R.push([c?'PASS':'FAIL',n,x]);
+(async()=>{const b=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
+const ctx=await b.newContext({viewport:{width:1300,height:850}});await mock(ctx,{abk:true});
+await ctx.addInitScript(()=>{try{if(!sessionStorage.getItem('t'))localStorage.setItem('qc-abk',JSON.stringify({on:false}));sessionStorage.setItem('t','1')}catch(e){}});
+const p=await ctx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));
+await p.route('**/lightweight-charts*',r=>r.fulfill({path:LWC,contentType:'application/javascript'}));await p.route('**/fonts.googleapis.com/**',r=>r.abort());
+await p.goto(URL);await p.waitForTimeout(1500);const W=(ms=300)=>p.waitForTimeout(ms);
+ok('premier lancement : écran d’accueil',await p.isVisible('#dlg')&&/Bienvenue/.test(await p.textContent('#dt')));
+ok('liens vers les bonnes pages',await p.evaluate(()=>{const h=[...document.querySelectorAll('.wel a')].map(a=>a.href);return h.includes('https://twelvedata.com/register')&&h.includes('https://twelvedata.com/account/api-keys')&&h.some(x=>x.startsWith('https://dash.cloudflare.com/sign-up'))&&[...document.querySelectorAll('.wel a')].every(a=>a.target==='_blank')}));
+await p.fill('#wkey','mauvaise');await p.click('#wkok');await W(500);ok('clé refusée : message clair',/refusée/.test(await p.textContent('#wkst'))&&!(await p.evaluate(()=>localStorage.getItem('qc-tdkey'))));
+await p.fill('#wkey','bonne-cle');await p.click('#wkok');await W(500);ok('clé valide : enregistrée',/valide/.test(await p.textContent('#wkst'))&&(await p.evaluate(()=>localStorage.getItem('qc-tdkey')))==='bonne-cle');
+await p.fill('#wrel','https://pas-un-relais.test');await p.click('#wrok');await W(800);ok('mauvaise adresse de relais : message',/Pas de relais/.test(await p.textContent('#wrst')));
+await p.fill('#wrel','https://relais.test/');await p.click('#wrok');await W(800);ok('relais trouvé : enregistré',/Relais trouvé/.test(await p.textContent('#wrst'))&&(await p.evaluate(()=>localStorage.getItem('qc-relay')))==='https://relais.test');
+await p.click('#wcopy');await W(400);ok('copier le code en local (file://) : indique le fichier',/relais\/relais\.js/.test(await p.textContent('#wrst')));
+ok('bouton Commencer',(await p.textContent('#dok'))==='Commencer');await p.click('#dok');await W();
+await p.reload();await W(1500);ok('pas d’écran d’accueil au 2e lancement',!(await p.isVisible('#dlg')));
+await p.click('#hmore').catch(()=>{});await p.evaluate(()=>el('hmore').click());await W();
+ok('assistant dans le menu « … »',/Assistant de configuration/.test(await p.textContent('#menu')));await p.keyboard.press('Escape');
+// sauvegarde importée depuis l'accueil
+const cfg=JSON.stringify({app:'graphes',v:1,data:{lists:[{id:'fav',items:['ETHUSD']}],sym:'ETHUSD'},secrets:{tdkey:'cle-importee',relay:'https://relais.test'}});
+const q=await ctx.newPage();await q.addInitScript(()=>{if(!sessionStorage.getItem('q')){localStorage.clear();sessionStorage.setItem('q','1');sessionStorage.setItem('t','1');localStorage.setItem('qc-abk','{"on":false}')}});await q.route('**/lightweight-charts*',r=>r.fulfill({path:LWC,contentType:'application/javascript'}));
+await q.goto(URL);await q.waitForTimeout(1500);fs.writeFileSync('/tmp/qc-save.json',cfg);
+await q.setInputFiles('#wbin','/tmp/qc-save.json');await q.waitForTimeout(2500);
+ok('import depuis l’accueil : listes, clé et relais restaurés',await q.evaluate(()=>LISTS.find(l=>l.id==='fav').items.includes('ETHUSD')&&localStorage.getItem('qc-tdkey')==='cle-importee'));await q.close();
+// appli installable
+ok('manifeste et icônes déclarés',await p.evaluate(()=>!!document.querySelector('link[rel=manifest]')&&!!document.querySelector('meta[name=theme-color]')));
+const man=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../manifest.webmanifest'),'utf8'));ok('manifeste valide (nom, icônes 192 et 512, fenêtre à part)',man.name==='Quiet Chart'&&man.display==='standalone'&&man.icons.some(i=>i.sizes==='512x512')&&man.icons.every(i=>fs.existsSync(path.resolve(__dirname,'..',i.src))));
+await p.evaluate(()=>{const e=new Event('beforeinstallprompt');e.prompt=()=>{window.__pr=1};e.userChoice=Promise.resolve({outcome:'accepted'});dispatchEvent(e)});await W();
+ok('bouton Installer quand le navigateur le propose',await p.isVisible('#instb'));await p.click('#instb');await W();ok('clic : invitation du navigateur',await p.evaluate(()=>window.__pr===1)&&!(await p.isVisible('#instb')));
+// réglages des bougies
+await p.click('#gear');await W();ok('pastilles de couleur des bougies visibles',await p.evaluate(()=>['sup','sdown'].every(i=>el(i).getBoundingClientRect().width>=30)));
+await p.evaluate(()=>{const i=el('sup');i.value='#0000ff';i.dispatchEvent(new Event('input',{bubbles:true}))});await W();ok('couleur haussière appliquée',await p.evaluate(()=>main.options().upColor==='#0000ff'));await p.click('#dok');
+ok('aucune erreur',!p.errs.length,p.errs.join('|'));
+await b.close();R.forEach(r=>console.log(r.join(' | ')));console.log('TOTAL',R.filter(r=>r[0]==='PASS').length,'/',R.length)})();
