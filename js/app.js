@@ -15,7 +15,7 @@ if((store.get('lv',1))<5){const S=T[L].secdef,ix=LISTS.find(l=>l.id==='idx');if(
   const os=store.get('lsort',null);if(os&&os.k)LISTS.forEach(l=>l.sort={...os});localStorage.removeItem('gm2-lsort');store.set('lists',LISTS);store.set('lv',5)}
 let LIST=store.get('list','fav');
 let TFL=store.get('tfl',[1800,14400,86400,604800,2592000]),tf=store.get('tf',86400),rg=-1,cur=U[store.get('sym','CAC40')]||U.CAC40,ctype=0,data=[],tab='w',SC={auto:true,'%':false,log:false,inv:false};
-let meas=null,tool='cur',magnet=false,hidden=false,D=[],sel=null,temp=null,drag=null,hist=[],hi=-1,aiQ=0;
+let meas=null,tool='cur',magnet=false,hidden=false,D=[],sel=null,temp=null,drag=null,hist=[],hi=-1;
 
 const rnd=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const gauss=r=>{let u=r()||1e-9,v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
@@ -560,11 +560,10 @@ let HID={};  // symboles des sections repliées (pas dans la page, mais à garde
   sp.ondblclick=()=>{W=set(310);store.set('sw',W)}})();
 function list(){
   const t=t_(),n=ALS.filter(a=>a.on).length;
-  el('tw').textContent=t.wl;el('ta').innerHTML=esc(t.alerts)+(n?`<span>${n}</span>`:'');el('ti').textContent=t.ai;
-  ['tw','ta','ti'].forEach((id,i)=>el(id).classList.toggle('on',tab==='wai'[i]));
+  el('tw').textContent=t.wl;el('ta').innerHTML=esc(t.alerts)+(n?`<span>${n}</span>`:'');
+  ['tw','ta'].forEach((id,i)=>el(id).classList.toggle('on',tab==='wa'[i]));
   el('lhead').style.display=tab==='w'?'':'none';
   if(tab==='a'){el('pane').innerHTML=ALS.length?ALS.map((a,i)=>{const s=U[a.s];return `<div class="al${a.on?'':' done'}"><b>${esc(a.s)} · ${esc(t.cond[a.c])} ${fmt(a.v,s?s.d:2)}</b><small>${esc(a.m||'')}${a.m?' · ':''}${esc(t.trig[a.t])} · ${a.on?t.active:t.ended}</small><button class="x" data-k="${i}" aria-label="Supprimer">✕</button></div>`}).join(''):`<div class="empty">${esc(t.noal)}</div>`;return}
-  if(tab==='i'){aiPane();return}
   const ls=el('lsel');ls.innerHTML=LISTS.map(l=>`<option value="${esc(l.id)}"${l.id===LIST?' selected':''}>${esc(lname(l))}</option>`).join('');
   const l=curList(),F=fav().items,S=l.sort||{};
   const ar=k=>S.k===k?(S.d>0?' ↑':' ↓'):'';[['n','c1'],['p','c2'],['c','c3']].forEach(([k,tk])=>{const b=el('cols').querySelector(`[data-sort="${k}"]`);b.textContent=t[tk]+ar(k);b.classList.toggle('on',S.k===k)});
@@ -579,7 +578,7 @@ function list(){
 }
 function tickList(){if(tab!=='w')return;document.querySelectorAll('#pane .row').forEach(r=>{const s=U[r.dataset.s];if(!s)return;const c=chg(s);
   r.querySelector('.p').textContent=fmt(px(s),s.d);const e=r.querySelector('.c');e.className='c '+(c>=0?'up':'down');e.textContent=`${c>=0?'+':''}${fmt(c,2)} %`})}
-el('tw').onclick=()=>{tab='w';list()};el('ta').onclick=()=>{tab='a';list()};el('ti').onclick=()=>{tab='i';list()};
+el('tw').onclick=()=>{tab='w';list()};el('ta').onclick=()=>{tab='a';list()};
 el('lsel').onchange=e=>{LIST=e.target.value;store.set('list',LIST);list()};
 // Petit champ de saisie dans le menu (nom de section, de liste…)
 function askName(label,val,done){const m=el('menu'),r=el('lsel').getBoundingClientRect();m.innerHTML=`<div class="mh">${esc(label)}</div><div style="padding:6px 8px"><input class="inp" id="anm" value="${esc(val||'')}"></div>`;
@@ -622,17 +621,6 @@ function secMenu(sn,X,Y){const t=t_(),m=el('menu');
   openMenu(X,Y)}
 function side(){const c=chg(cur);el('dname').textContent=cur.n;if(el('dfull'))el('dfull').textContent=NAMES[cur.n]||'';el('dprice').textContent=fmt(px(cur),cur.d);
   el('dchg').className=c>=0?'up':'down';el('dchg').textContent=`${c>=0?'+':''}${fmt(c,2)} % ${t_().day}`;el('dsrc').textContent=t_().src[cur.s]}
-
-/* IA : on prépare la question, l'utilisateur l'ouvre dans sa propre IA */
-function aiText(){const t=t_(),q=(el('aiq')?el('aiq').value:t.aiQ[aiQ].replace(/\{s\}/g,cur.n)),c=chg(cur);
-  return q+'\n\n'+t.aiCtx.replace('{s}',cur.n).replace('{p}',fmt(px(cur),cur.d)).replace('{c}',`${c>=0?'+':''}${fmt(c,2)} %`)+' '+t.aiRule}
-function aiPane(){const t=t_();
-  el('pane').innerHTML=`<div class="ai"><label class="aql" for="aiq">${esc(t.aiAsk)}</label><textarea id="aiq" placeholder="${esc(t.aiPh)}">${aiQ>=0?esc(t.aiQ[aiQ].replace(/\{s\}/g,cur.n)):''}</textarea><div class="go" id="aigo"></div>
-  <div class="sug"><span>${esc(t.aiSug)}</span>${t.aiQ.map((q,i)=>`<button data-q="${i}" class="${i===aiQ?'on':''}">${esc(q.replace(/\{s\}/g,cur.n))}</button>`).join('')}</div><p>${esc(t.aiIntro)}</p></div>`;
-  const links=()=>{const q=encodeURIComponent(aiText());el('aigo').innerHTML=[['Claude','https://claude.ai/new?q='],['ChatGPT','https://chatgpt.com/?q='],['Perplexity','https://www.perplexity.ai/search?q=']].map(([n,u])=>`<a href="${u+q}" target="_blank" rel="noopener">${n}</a>`).join('')};
-  links();el('aiq').oninput=links;el('aiq').onkeydown=e=>e.stopPropagation();
-  document.querySelectorAll('.ai .sug button').forEach(b=>b.onclick=()=>{aiQ=+b.dataset.q;aiPane();el('aiq').focus()});
-}
 
 /* ---------- Barres et menus ---------- */
 const DRAW=[['trend','<path d="M4 19L20 5"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="5" r="1.5"/>'],['hline','<path d="M3 12h18"/>'],['vline','<path d="M12 3v18"/>'],['arrow','<path d="M5 19L19 5M10 5h9v9"/>'],['rect','<rect x="4" y="6" width="16" height="12" rx="1"/>'],['fib','<path d="M3 5h18M3 9.5h18M3 13h18M3 19h18"/>'],
