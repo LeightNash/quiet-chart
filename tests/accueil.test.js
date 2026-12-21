@@ -13,6 +13,7 @@ await p.route('**/lightweight-charts*',r=>r.fulfill({path:LWC,contentType:'appli
 await p.goto(URL);await p.waitForTimeout(1500);const W=(ms=300)=>p.waitForTimeout(ms);
 ok('premier lancement : écran d’accueil',await p.isVisible('#dlg')&&/Bienvenue/.test(await p.textContent('#dt')));
 ok('liens vers les bonnes pages',await p.evaluate(()=>{const h=[...document.querySelectorAll('.wel a')].map(a=>a.href);return h.includes('https://twelvedata.com/register')&&h.includes('https://twelvedata.com/account/api-keys')&&h.some(x=>x.startsWith('https://dash.cloudflare.com/sign-up'))&&[...document.querySelectorAll('.wel a')].every(a=>a.target==='_blank')}));
+ok('champ de la clé assez large',await p.evaluate(()=>el('wkey').getBoundingClientRect().width>200&&el('wkok').getBoundingClientRect().width<160));ok('pas de rappel de sauvegarde par-dessus l’accueil',await p.evaluate(()=>!document.querySelector('.toast.abn')));
 await p.fill('#wkey','mauvaise');await p.click('#wkok');await W(500);ok('clé refusée : message clair',/refusée/.test(await p.textContent('#wkst'))&&!(await p.evaluate(()=>localStorage.getItem('qc-tdkey'))));
 await p.fill('#wkey','bonne-cle');await p.click('#wkok');await W(500);ok('clé valide : enregistrée',/valide/.test(await p.textContent('#wkst'))&&(await p.evaluate(()=>localStorage.getItem('qc-tdkey')))==='bonne-cle');
 await p.fill('#wrel','https://pas-un-relais.test');await p.click('#wrok');await W(800);ok('mauvaise adresse de relais : message',/Pas de relais/.test(await p.textContent('#wrst')));
