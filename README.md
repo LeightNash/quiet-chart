@@ -64,7 +64,6 @@ BON À SAVOIR
 - Mesurer : Maj + clic sur le graphique.
 - Les raccourcis sont ceux de TradingView, modifiables dans les réglages.
 - Les alertes ne sonnent que si la page est ouverte, même en arrière-plan. Navigateur fermé, rien ne se passe.
-- L'onglet IA prépare une question sur l'actif affiché et l'ouvre dans Claude, ChatGPT ou Perplexity, avec votre propre compte. Rien ne passe par ce site.
 
 
 MODIFIER L'OUTIL AVEC VOTRE IA

@@ -19,7 +19,7 @@ Tu aides un utilisateur, souvent **non développeur**, à modifier « Quiet Char
 5. **Pas de framework ni de bundler.** Scripts classiques chargés dans l'ordre par `index.html`. Pas de `npm run build`.
 6. **Bibliothèque de graphiques figée** : Lightweight Charts **5.0.8** (CDN unpkg). Ne change pas de version sans tester. **Garde la mention « Charts by TradingView Lightweight Charts™ » avec son lien vers tradingview.com** (en bas de la page, `footer .attr`) : c'est l'attribution exigée par la licence Apache 2.0, qui remplace le logo sur les graphiques (`attributionLogo:false`). Si tu la retires, remets `attributionLogo:true`.
 7. **La sauvegarde reste compatible** (voir « Stockage et sauvegarde »).
-8. Pas de conseil d'achat ou de vente, nulle part (y compris dans les questions préparées pour l'IA).
+8. Pas de conseil d'achat ou de vente, nulle part.
 
 ## Fichiers
 
@@ -48,7 +48,7 @@ Cherche ces titres de section (commentaires `/* … */`) :
 | Comparaison | `CMP` (symboles comparés), `buildCmp()`, passage de l'échelle en % |
 | Dessins | Calque `<canvas>` au-dessus du graphe, conversions de coordonnées, `hit()` (sélection), `drawOne()` (rendu de chaque type), gestion souris, historique annuler/rétablir |
 | Alertes | `addAlert()`, `checkAlerts()`, `toast()`, sons `SND` |
-| Panneau de droite | Listes de suivi (sections = éléments commençant par `§`, tri mémorisé par liste dans `l.sort`, sections repliées dans `l.closed`), `rowMenu()`/`secMenu()` (clic droit), bouton + = `symSearch()`, onglet Alertes, onglet IA. Largeur réglable (`#split`, `gm2-sw`) |
+| Panneau de droite | Listes de suivi (sections = éléments commençant par `§`, tri mémorisé par liste dans `l.sort`, sections repliées dans `l.closed`), `rowMenu()`/`secMenu()` (clic droit), bouton + = `symSearch()` et onglet Alertes. Pas d'onglet IA : il a été retiré à la demande de l'auteur, ne pas le remettre sans qu'il le demande. Largeur réglable (`#split`, `gm2-sw`) |
 | Barres et menus | Barre de gauche `tools()` (ordre `TORD`), menus déroulants, `bar()` (en-tête) |
 | Boîte de dialogue générique | `openDlg()`, réglages des indicateurs `indDlg()`, réglages généraux (bouton `#gear`) |
 | Sauvegarde | `cfgDump(withKeys)` (export ; `withKeys` ajoute `secrets`), `importText()` (import config ou liste TradingView), profils d'affichage `PRF` (`qc-prof`) |
