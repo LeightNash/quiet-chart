@@ -168,11 +168,10 @@ await p.click('#gear');await p.click('#dreset');await W(200);Pf=await LS('prefs'
 // 15. échelle
 for(const s of ['log','inv','auto','rs'])await p.click(`#sc [data-k="${s}"]`);await W();await p.click('#sc [data-k="log"]');await p.click('#sc [data-k="inv"]');
 ok('boutons échelle',errs.length===0,errs.join('|'));
-// 16. thème, langue, IA
+// 16. thème, langue, onglets
 await p.click('#mode');await W();await shot('16-clair');await p.click('#mode');
 await p.click('#lang');await W();ok('anglais',(await p.textContent('#ind')).includes('Indicators'));await p.click('#lang');await W();
-await p.click('#ti');await W();const href=await p.getAttribute('#aigo a','href');ok('lien IA prérempli',href&&href.includes('claude.ai/new?q=')&&decodeURIComponent(href).includes('RMS'));
-await p.click('.ai .sug button[data-q="1"]');await W();ok('question IA changée',(await p.inputValue('#aiq')).includes('bouge'));await p.click('#tw');
+ok('onglet IA retiré : seulement Listes et Alertes',!(await p.$('#ti'))&&(await p.$$('.tabs button')).length===2);
 // 17. barres déplaçables
 await p.dragAndDrop('#tools [data-k="clr"]','#tools [data-k="cur"]');await W();ok('barre gauche réorganisée',(await LS('tord'))[0]==='clr');
 await p.dragAndDrop('header [data-h="lang"]','header [data-h="hsym"]');await W();{const h=await LS('hord');ok('barre haute réorganisée',h.indexOf('lang')<h.indexOf('hsym'))}

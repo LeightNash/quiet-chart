@@ -47,8 +47,7 @@ const w0=await p.evaluate(()=>document.querySelector('aside').getBoundingClientR
 await p.mouse.move(bb.x+4,bb.y+300);await p.mouse.down();await p.mouse.move(bb.x-150,bb.y+300,{steps:5});await p.mouse.up();await W();
 const w1=await p.evaluate(()=>document.querySelector('aside').getBoundingClientRect().width);ok('panneau de droite élargi à la souris (mémorisé)',w1>w0+100&&(await p.evaluate(()=>+localStorage.getItem('gm2-sw')))>w0+100,w0+' → '+w1);
 await p.dblclick('#split');await W();ok('double-clic : taille par défaut',Math.abs(await p.evaluate(()=>document.querySelector('aside').getBoundingClientRect().width)-310)<3);
-await p.click('#ti');await W();ok('onglet IA : plus de « Copier la question »',!(await p.$('#aicp'))&&await p.isVisible('#aiq')&&/Suggestions/.test(await p.textContent('.ai')));
-await p.click('.ai .sug button[data-q="2"]');await W();ok('suggestion reprise dans le champ',(await p.inputValue('#aiq')).length>10);await p.click('#tw');
+ok('pas d’onglet IA dans le panneau',!(await p.$('#ti'))&&!(await p.$('.ai')));
 await p.click('#prof');await W();ok('profils : phrase d’exemple retirée',!/Exemple|Example/.test(await p.textContent('#menu')));await p.keyboard.press('Escape');await p.mouse.click(600,500);
 await p.click('#gear');await W();ok('réglages : champs numériques compacts',await p.evaluate(()=>el('sro').getBoundingClientRect().width<100&&el('ssnd').getBoundingClientRect().width<170));
 await p.click('.kb[data-a="arrow"]');await W();ok('raccourci : indique Échap ou clic gauche',/Échap ou clic gauche/.test(await p.textContent('.kb[data-a="arrow"]')));

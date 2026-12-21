@@ -11,7 +11,7 @@ const open=async(o)=>{const p=await b.newPage({viewport:{width:1300,height:800}}
   await p.addInitScript(()=>{try{localStorage.setItem('gm2-sym','"BTCUSD"');localStorage.setItem('gm2-tf','60')}catch(e){}});await p.goto(URL);await p.waitForTimeout(1500);return p};
 let p=await open();
 ok('titre Quiet Chart',(await p.title())==='Quiet Chart');
-ok('logo dans l’en-tête',await p.isVisible('header .brand svg'));
+ok('logo dans l’en-tête',await p.isVisible('header .brand img'));
 ok('pastille « En direct · Binance »',/Binance/.test(await p.textContent('#stat'))&&/direct/i.test(await p.textContent('#stat')),await p.textContent('#stat'));
 const st=await p.evaluate(()=>({real:cur.real,n:data.length,last:data[data.length-1].close}));
 ok('historique réel chargé',st.real&&st.n>=400,JSON.stringify(st));
