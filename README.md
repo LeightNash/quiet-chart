@@ -20,7 +20,4 @@ Cette adresse a ses propres réglages : importez-y votre sauvegarde une fois.
 ENGLISH SUMMARY
 
 Free, clean market charts inspired by TradingView. No account, no ads, no trackers.
-
-- A setup assistant opens on first launch (also in the « … » menu): import a backup, add your free Twelve Data key and relay, each checked on the spot.
-- Install it as an app from Chrome or Edge (Install button) when opened from the website or with « Lancer Quiet Chart.bat ».
-- Customize it with an AI: open the folder with Claude and ask in plain words. CLAUDE.md explains the code.
+Customize it with an AI: open the folder with Claude and ask in plain words. CLAUDE.md explains the code.
