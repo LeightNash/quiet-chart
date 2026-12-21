@@ -268,3 +268,4 @@ aside{position:relative}#split{position:absolute;left:-4px;top:0;bottom:0;width:
 .toast.abn .abt{min-width:0;overflow-wrap:anywhere;line-height:1.4;font-size:13.5px}
 .toast.abn .abx{margin:0;align-self:start}.toast.abn .pri{grid-column:1/-1;justify-self:start;margin:0}
 .brand img{display:block;-webkit-user-drag:none;user-select:none}
+.wel .row2 button.inp{width:auto;padding:7px 16px}.wel .sm2{width:auto!important;display:inline-block}
