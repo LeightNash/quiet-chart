@@ -1,0 +1,5 @@
+node_modules/
+tests/captures/
+# sauvegardes (contiennent votre clé et votre relais)
+quiet-chart-sauvegarde*.json
+quiet-chart-config*.json
