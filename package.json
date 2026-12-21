@@ -1,0 +1,13 @@
+{
+  "name": "quiet-chart",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Graphiques boursiers gratuits, épurés et personnalisables. Fichiers statiques, aucun serveur.",
+  "scripts": {
+    "test": "node tests/base.test.js && node tests/multi.test.js && node tests/compare.test.js && node tests/data.test.js && node tests/budget.test.js && node tests/cac40.test.js && node tests/relais.test.js && node tests/golive.test.js && node tests/profils.test.js && node tests/indic.test.js && node tests/accueil.test.js && node tests/tour.test.js"
+  },
+  "devDependencies": {
+    "lightweight-charts": "5.0.8",
+    "playwright": "^1.49.0"
+  }
+}
