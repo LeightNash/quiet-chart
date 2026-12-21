@@ -830,7 +830,7 @@ const ABK={WEEK:7*86400000,FILE:'quiet-chart-sauvegarde.json',
   note(m,btn,act){const d=document.createElement('div');d.className='toast abn';d.innerHTML=`<div class="abt">${esc(m)}</div><button class="abx" aria-label="x">✕</button>${btn?`<button class="pri">${esc(btn)}</button>`:''}`;
     d.querySelector('.abx').onclick=()=>d.remove();if(btn)d.querySelector('.pri').onclick=()=>{d.remove();act()};el('toasts').prepend(d);setTimeout(()=>d.remove(),btn?60000:8000)},
   ask(m){const s=ABK.get();if(Date.now()-(s.asked||0)<86400000)return;ABK.set({asked:Date.now()});ABK.note(m,t_().abgo,()=>ABK.run(true))}};  // rappel au plus une fois par jour
-setTimeout(()=>ABK.run(false),4000);setInterval(()=>ABK.run(false),3600000);
+setTimeout(()=>{if(!FIRST)ABK.run(false)},4000);  // pas de rappel par-dessus l'écran d'accueilsetInterval(()=>ABK.run(false),3600000);
 /* Écran d'accueil (premier lancement, ou menu « … » > Assistant de configuration) :
    importer une sauvegarde, puis la clé Twelve Data et le relais, chacun avec ses liens et un test immédiat. Tout est facultatif. */
 const LNK={tdReg:'https://twelvedata.com/register',tdKey:'https://twelvedata.com/account/api-keys',cfReg:'https://dash.cloudflare.com/sign-up',cfWork:'https://dash.cloudflare.com/?to=/:account/workers-and-pages/create'};
