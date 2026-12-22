@@ -2,7 +2,7 @@ const {mock}=require('./mock-binance');
 /* Test automatique (Playwright). Lancer depuis le dossier du projet : node tests/base.test.js
    Prérequis une fois : npm install, puis npx playwright install chromium */
 const path=require('path'),os=require('os');
-const URL='file://'+path.resolve(__dirname,'../index.html');
+const URL=require('url').pathToFileURL(path.resolve(__dirname,'../index.html')).href;
 const LWC=[path.resolve(__dirname,'../node_modules'),...(process.env.NODE_PATH||'').split(path.delimiter)].filter(Boolean).map(d=>path.join(d,'lightweight-charts/dist/lightweight-charts.standalone.production.js')).find(f=>require('fs').existsSync(f));
 if(!LWC){console.log('Faites d’abord : npm install');process.exit(1)}
 const SHOTS=path.resolve(__dirname,'captures')+'/';require('fs').mkdirSync(SHOTS,{recursive:true});
@@ -64,7 +64,7 @@ await tool('arrow');await p.mouse.click(220,500);await p.mouse.move(320,450);awa
 await tool('rect');await p.mouse.move(650,200);await p.mouse.down();await p.mouse.move(750,260,{steps:4});await p.mouse.up();
 await tool('brush');await p.mouse.move(150,550);await p.mouse.down();for(let i=0;i<10;i++)await p.mouse.move(150+i*8,550+(i%2)*10);await p.mouse.up();
 await tool('hl');await p.mouse.move(300,600);await p.mouse.down();await p.mouse.move(400,600,{steps:5});await p.mouse.up();
-await tool('fib');await p.mouse.move(450,500);await p.mouse.down();await p.mouse.move(550,150,{steps:5});await p.mouse.up();
+await tool('fib');await p.mouse.move(520,500);await p.mouse.down();await p.mouse.move(620,150,{steps:5});await p.mouse.up();
 await tool('text');await p.mouse.click(700,500);await W(100);ok('champ texte visible',await p.isVisible('#tin'));await p.keyboard.type('Test');await p.keyboard.press('Enter');
 await tool('long');await p.mouse.click(780,400);
 await tool('short');await p.mouse.click(820,300);

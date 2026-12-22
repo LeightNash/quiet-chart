@@ -1,7 +1,7 @@
 const {mock}=require('./mock-binance');
 /* Profils d'affichage. Lancer : node tests/profils.test.js */
 const path=require('path'),fs=require('fs');
-const URL='file://'+path.resolve(__dirname,'../index.html');
+const URL=require('url').pathToFileURL(path.resolve(__dirname,'../index.html')).href;
 const LWC=[path.resolve(__dirname,'../node_modules'),...(process.env.NODE_PATH||'').split(path.delimiter)].filter(Boolean).map(d=>path.join(d,'lightweight-charts/dist/lightweight-charts.standalone.production.js')).find(f=>fs.existsSync(f));
 const {chromium}=require('playwright');
 const R=[];const ok=(n,c,x='')=>R.push([c?'PASS':'FAIL',n,x]);

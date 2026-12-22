@@ -3,7 +3,7 @@ const {mock}=require('./mock-binance');
    graphes multiples, anglais, mode clair, téléphone, export/import. Sources simulées, aucun réseau.
    Lancer : node tests/tour.test.js  (quelques minutes) */
 const path=require('path'),fs=require('fs');
-const URL='file://'+path.resolve(__dirname,'../index.html');
+const URL=require('url').pathToFileURL(path.resolve(__dirname,'../index.html')).href;
 const LWC=[path.resolve(__dirname,'../node_modules'),...(process.env.NODE_PATH||'').split(path.delimiter)].filter(Boolean).map(d=>path.join(d,'lightweight-charts/dist/lightweight-charts.standalone.production.js')).find(f=>fs.existsSync(f));
 if(!LWC){console.log('Faites d’abord : npm install');process.exit(1)}
 const {chromium}=require('playwright');

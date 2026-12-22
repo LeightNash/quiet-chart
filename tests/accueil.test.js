@@ -1,7 +1,7 @@
 const {mock}=require('./mock-binance');
 /* Écran d'accueil, appli installable, réglages des bougies. Lancer : node tests/accueil.test.js */
 const path=require('path'),fs=require('fs');
-const URL='file://'+path.resolve(__dirname,'../index.html');
+const URL=require('url').pathToFileURL(path.resolve(__dirname,'../index.html')).href;
 const LWC=[path.resolve(__dirname,'../node_modules'),...(process.env.NODE_PATH||'').split(path.delimiter)].filter(Boolean).map(d=>path.join(d,'lightweight-charts/dist/lightweight-charts.standalone.production.js')).find(f=>fs.existsSync(f));
 const {chromium}=require('playwright');
 const R=[];const ok=(n,c,x='')=>R.push([c?'PASS':'FAIL',n,x]);
@@ -26,8 +26,8 @@ ok('assistant dans le menu « … »',/Assistant de configuration/.test(await p.
 // sauvegarde importée depuis l'accueil
 const cfg=JSON.stringify({app:'graphes',v:1,data:{lists:[{id:'fav',items:['ETHUSD']}],sym:'ETHUSD'},secrets:{tdkey:'cle-importee',relay:'https://relais.test'}});
 const q=await ctx.newPage();await q.addInitScript(()=>{if(!sessionStorage.getItem('q')){localStorage.clear();sessionStorage.setItem('q','1');sessionStorage.setItem('t','1');localStorage.setItem('qc-abk','{"on":false}')}});await q.route('**/lightweight-charts*',r=>r.fulfill({path:LWC,contentType:'application/javascript'}));
-await q.goto(URL);await q.waitForTimeout(1500);fs.writeFileSync('/tmp/qc-save.json',cfg);
-await q.setInputFiles('#wbin','/tmp/qc-save.json');await q.waitForTimeout(2500);
+await q.goto(URL);await q.waitForTimeout(1500);fs.writeFileSync(path.join(require('os').tmpdir(),'qc-save.json'),cfg);
+await q.setInputFiles('#wbin',path.join(require('os').tmpdir(),'qc-save.json'));await q.waitForTimeout(2500);
 ok('import depuis l’accueil : listes, clé et relais restaurés',await q.evaluate(()=>LISTS.find(l=>l.id==='fav').items.includes('ETHUSD')&&localStorage.getItem('qc-tdkey')==='cle-importee'));await q.close();
 // appli installable
 ok('manifeste et icônes déclarés',await p.evaluate(()=>!!document.querySelector('link[rel=manifest]')&&!!document.querySelector('meta[name=theme-color]')));

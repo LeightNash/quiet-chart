@@ -2,7 +2,7 @@ const {mock}=require('./mock-binance');
 /* Test automatique (Playwright). Lancer depuis le dossier du projet : node tests/compare.test.js
    Prérequis une fois : npm install, puis npx playwright install chromium */
 const path=require('path'),os=require('os');
-const URL='file://'+path.resolve(__dirname,'../index.html');
+const URL=require('url').pathToFileURL(path.resolve(__dirname,'../index.html')).href;
 const LWC=[path.resolve(__dirname,'../node_modules'),...(process.env.NODE_PATH||'').split(path.delimiter)].filter(Boolean).map(d=>path.join(d,'lightweight-charts/dist/lightweight-charts.standalone.production.js')).find(f=>require('fs').existsSync(f));
 if(!LWC){console.log('Faites d’abord : npm install');process.exit(1)}
 const SHOTS=path.resolve(__dirname,'captures')+'/';require('fs').mkdirSync(SHOTS,{recursive:true});

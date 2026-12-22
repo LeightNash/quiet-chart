@@ -1,7 +1,7 @@
 const {mock}=require('./mock-binance');
 /* Test des vraies données (Binance simulé, sans réseau). Lancer : node tests/data.test.js */
 const path=require('path');
-const URL='file://'+path.resolve(__dirname,'../index.html');
+const URL=require('url').pathToFileURL(path.resolve(__dirname,'../index.html')).href;
 const LWC=[path.resolve(__dirname,'../node_modules'),...(process.env.NODE_PATH||'').split(path.delimiter)].filter(Boolean).map(d=>path.join(d,'lightweight-charts/dist/lightweight-charts.standalone.production.js')).find(f=>require('fs').existsSync(f));
 if(!LWC){console.log('Faites d’abord : npm install');process.exit(1)}
 const {chromium}=require('playwright');
