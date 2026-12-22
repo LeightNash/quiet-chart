@@ -3,8 +3,6 @@ QUIET CHART
 Des graphiques boursiers gratuits et épurés, inspirés de TradingView.
 Pas de compte, pas de pub, pas de traceur. Tout se passe dans votre navigateur.
 
-En ligne : https://leightnash.github.io/quiet-chart/
-
 (English summary at the bottom.)
 
 MODIFIER L'OUTIL AVEC VOTRE IA
@@ -22,5 +20,4 @@ Cette adresse a ses propres réglages : importez-y votre sauvegarde une fois.
 ENGLISH SUMMARY
 
 Free, clean market charts inspired by TradingView. No account, no ads, no trackers.
-Online: https://leightnash.github.io/quiet-chart/
 Customize it with an AI: open the folder with Claude and ask in plain words. CLAUDE.md explains the code.
