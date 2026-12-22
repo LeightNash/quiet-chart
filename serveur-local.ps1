@@ -3,7 +3,7 @@
 $port = 8000
 $root = $PSScriptRoot
 $types = @{ '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.css'='text/css; charset=utf-8';
-  '.json'='application/json'; '.png'='image/png'; '.svg'='image/svg+xml'; '.ico'='image/x-icon'; '.md'='text/plain; charset=utf-8'; '.webmanifest'='application/manifest+json' }
+  '.json'='application/json'; '.png'='image/png'; '.svg'='image/svg+xml'; '.ico'='image/x-icon'; '.woff2'='font/woff2'; '.md'='text/plain; charset=utf-8'; '.webmanifest'='application/manifest+json' }
 $l = New-Object System.Net.HttpListener
 $l.Prefixes.Add("http://localhost:$port/")
 try { $l.Start() } catch { Write-Host "Le port $port est deja utilise. Fermez l'autre fenetre du serveur."; Read-Host "Entree pour quitter"; exit }

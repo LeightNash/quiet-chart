@@ -34,6 +34,12 @@ ok('manifeste et icônes déclarés',await p.evaluate(()=>!!document.querySelect
 const man=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../manifest.webmanifest'),'utf8'));ok('manifeste valide (nom, icônes 192 et 512, fenêtre à part)',man.name==='Quiet Chart'&&man.display==='standalone'&&man.icons.some(i=>i.sizes==='512x512')&&man.icons.every(i=>fs.existsSync(path.resolve(__dirname,'..',i.src))));
 await p.evaluate(()=>{const e=new Event('beforeinstallprompt');e.prompt=()=>{window.__pr=1};e.userChoice=Promise.resolve({outcome:'accepted'});dispatchEvent(e)});await W();
 ok('bouton Installer quand le navigateur le propose',await p.isVisible('#instb'));await p.click('#instb');await W();ok('clic : invitation du navigateur',await p.evaluate(()=>window.__pr===1)&&!(await p.isVisible('#instb')));
+// police Inter dans le dossier, rien chez Google
+{const f=await ctx.newPage(),g=[];f.on('request',r=>{if(/googleapis|gstatic/.test(r.url()))g.push(r.url())});await f.route('**/lightweight-charts*',r=>r.fulfill({path:LWC,contentType:'application/javascript'}));await f.goto(URL);await f.waitForTimeout(1500);
+ok('police Inter chargée depuis le dossier',await f.evaluate(async()=>{await document.fonts.ready;return ['400','500','600'].every(w=>document.fonts.check(w+' 14px Inter'))&&[...document.fonts].some(x=>x.family==='Inter'&&x.status==='loaded')}));
+ok('aucun appel à Google Fonts',!g.length,g.join(' '));await f.close()}
+const css=fs.readFileSync(path.resolve(__dirname,'../css/style.css'),'utf8'),sw=fs.readFileSync(path.resolve(__dirname,'../sw.js'),'utf8'),pol=[...css.matchAll(/url\(\.\.\/(fonts\/[^)]+)\)/g)].map(m=>m[1]);
+ok('polices : fichiers présents et dans la copie hors ligne',pol.length===7&&pol.every(x=>fs.existsSync(path.resolve(__dirname,'..',x))&&sw.includes("'"+x+"'")));
 // réglages des bougies
 await p.click('#gear');await W();ok('pastilles de couleur des bougies visibles',await p.evaluate(()=>['sup','sdown'].every(i=>el(i).getBoundingClientRect().width>=30)));
 await p.evaluate(()=>{const i=el('sup');i.value='#0000ff';i.dispatchEvent(new Event('input',{bubbles:true}))});await W();ok('couleur haussière appliquée',await p.evaluate(()=>main.options().upColor==='#0000ff'));await p.click('#dok');
