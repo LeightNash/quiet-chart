@@ -241,7 +241,7 @@ function closeIn(){const n=cur.n,sn=DATA.src(n),now=Date.now()/1000,bar=data[dat
 function legend(){
   const b=hov||data[data.length-1],i=data.indexOf(b),pv=data[i-1]||b,t=t_();
   const d=cur.d,dif=b.close-pv.close,pct=dif/pv.close*100,cls=dif>=0?'up':'down';
-  let h=`<div class="lt"><b>${esc(cur.n)} · ${tfLab(tf)}</b><span class="fn">${esc(NAMES[cur.n]||'')}</span>${cur.x?`<span class="tag">${t.delayed}</span>`:''}<span class="oh">`+t.ohlc.map((k,j)=>`${k}&nbsp;${fmt([b.open,b.high,b.low,b.close][j],d)}`).join(' &nbsp;')+` &nbsp;<span style="white-space:nowrap">${dif>=0?'+':''}${fmt(dif,d)} (${dif>=0?'+':''}${fmt(pct,2)}&nbsp;%)</span></span></div>`;
+  let h=`<div class="lt"><b>${esc(cur.n)} · ${tfLab(tf)}</b><span class="fn">${esc(nom(cur.n))}</span>${differe(cur)?`<span class="tag">${t.delayed}</span>`:''}<span class="oh">`+t.ohlc.map((k,j)=>`${k}&nbsp;${fmt([b.open,b.high,b.low,b.close][j],d)}`).join(' &nbsp;')+` &nbsp;<span style="white-space:nowrap">${dif>=0?'+':''}${fmt(dif,d)} (${dif>=0?'+':''}${fmt(pct,2)}&nbsp;%)</span></span></div>`;
   cmpS.forEach(x=>{const v=x.d.find(q=>q.time===b.time)||x.d[x.d.length-1],f=x.d.find(q=>q.time>=(chart.timeScale().getVisibleRange()||{from:0}).from)||x.d[0],pc=(v.close-f.close)/f.close*100;h+=`<div><span style="color:${x.c}">${esc(x.n)}</span><em>${fmt(v.close,U[x.n].d)}</em><em style="color:${x.c}">${pc>=0?'+':''}${fmt(pc,2)} %</em><button class="x" data-cx="${esc(x.n)}" aria-label="Retirer">✕</button></div>`});
   const row=(k,val,col)=>{const c=indCfg(k),off=c.hid||!visOK(c.vis);h+=`<div class="ik${off?' off':''}" data-ik="${k}"><span>${esc(indName(k))}</span>${off?`<em>${esc(c.hid?t.hiddenL:t.notHere)}</em>`:val!=null?`<em style="color:${col}">${val}</em>`:''}</div>`};
   if(IND.vwap.on&&!(IND.vwap.hideD&&tf>=86400)){const v=vwapOn()&&vwapOf()[0].find(x=>x.time===b.time);row('vwap',v?fmt(v.value,d):'-','#2962ff')}
@@ -534,12 +534,14 @@ const STAR='<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L
 const DOTS='<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>';
 const fav=()=>LISTS.find(l=>l.id==='fav');
 const norm=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-function findSyms(q){const v=norm(q.trim());return Object.keys(U).filter(n=>!v||norm(n).includes(v)||norm(NAMES[n]||'').includes(v)).sort((a,b)=>(norm(b).startsWith(v)-norm(a).startsWith(v))||(norm(NAMES[b]||'').startsWith(v)-norm(NAMES[a]||'').startsWith(v)))}
+/* Nom lisible dans la langue affichée ; la recherche trouve les deux langues. « Différé » seulement si une vraie source est branchée. */
+const nom=n=>(L==='en'&&NAMES_EN[n])||NAMES[n]||'',nomTous=n=>norm((NAMES[n]||'')+' '+(NAMES_EN[n]||'')),differe=s=>s.x&&!!DATA.src(s.n);
+function findSyms(q){const v=norm(q.trim());return Object.keys(U).filter(n=>!v||norm(n).includes(v)||nomTous(n).includes(v)).sort((a,b)=>(norm(b).startsWith(v)-norm(a).startsWith(v))||(norm(nom(b)).startsWith(v)-norm(nom(a)).startsWith(v)))}
 function symSearch(anchor,onPick,init,foot,onFoot,ph){const t=t_(),m=el('menu');
   m.innerHTML=`<div class="srch"><input class="inp" id="sq" placeholder="${esc(ph||t.srchph)}" autocomplete="off"><div class="res" id="sres"></div>${foot?`<div class="sfoot">${foot}</div>`:''}</div>`;
   let hits=[],k=0;const q=el('sq'),res=el('sres');
   const draw=()=>{hits=findSyms(q.value).slice(0,40);k=0;
-    res.innerHTML=hits.length?hits.map((n,i)=>`<button data-n="${esc(n)}" class="${i===k?'on':''}"><b>${esc(n)}</b><small>${esc(NAMES[n]||'')}</small><small>${esc(t.lists[U[n].s==='etf'?'idx':U[n].s])}</small></button>`).join(''):`<div class="empty">${esc(t.nores)}</div>`};
+    res.innerHTML=hits.length?hits.map((n,i)=>`<button data-n="${esc(n)}" class="${i===k?'on':''}"><b>${esc(n)}</b><small>${esc(nom(n))}</small><small>${esc(t.lists[U[n].s==='etf'?'idx':U[n].s])}</small></button>`).join(''):`<div class="empty">${esc(t.nores)}</div>`};
   q.oninput=draw;q.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape')return closeMenu();
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();k=Math.max(0,Math.min(hits.length-1,k+(e.key==='ArrowDown'?1:-1)));res.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('on',i===k));res.children[k]&&res.children[k].scrollIntoView({block:'nearest'})}
     if(e.key==='Enter'&&hits[k]){closeMenu();onPick(hits[k])}};
@@ -571,7 +573,7 @@ function list(){
   const G=[{s:null,it:[]}];l.items.forEach(n=>{if(isSec(n))G.push({s:n,it:[]});else if(U[n])G[G.length-1].it.push(n)});
   const v=n=>S.k==='n'?n:S.k==='p'?px(U[n]):chg(U[n]);if(S.k)G.forEach(g=>g.it.sort((a,b)=>{const x=v(a),y=v(b);return(x<y?-1:x>y?1:0)*S.d}));
   const closed=l.closed||[];HID={};
-  const row=n=>{const s=U[n],c=chg(s);return `<div class="row${s===cur?' on':''}" data-s="${esc(n)}" draggable="true" title="${esc(NAMES[n]||'')}"><button class="st${F.includes(n)?' on':''}" data-f="${esc(n)}" aria-label="Favori">${STAR}</button><span class="n">${esc(n)}${s.x?'<sup>D</sup>':''}</span><span class="p">${fmt(px(s),s.d)}</span><span class="c ${c>=0?'up':'down'}">${c>=0?'+':''}${fmt(c,2)} %</span></div>`};
+  const row=n=>{const s=U[n],c=chg(s);return `<div class="row${s===cur?' on':''}" data-s="${esc(n)}" draggable="true" title="${esc(nom(n))}"><button class="st${F.includes(n)?' on':''}" data-f="${esc(n)}" aria-label="Favori">${STAR}</button><span class="n">${esc(n)}${differe(s)?'<sup>D</sup>':''}</span><span class="p">${fmt(px(s),s.d)}</span><span class="c ${c>=0?'up':'down'}">${c>=0?'+':''}${fmt(c,2)} %</span></div>`};
   const h=G.map(g=>{if(!g.s)return g.it.map(row).join('');const cl=closed.includes(g.s);if(cl)HID[g.s]=g.it;
     return `<div class="row sec${cl?' cl':''}" data-s="${esc(g.s)}" draggable="true"><span class="tw">▾</span><b>${esc(g.s.slice(1))}</b><span class="cnt">${g.it.length}</span></div>`+(cl?'':g.it.map(row).join(''))}).join('');
   el('pane').innerHTML=(h||`<div class="empty">${esc(t.lempty)}</div>`)+`<button class="addrow" id="addrow">+ ${esc(t.addsymb)}</button>`;
@@ -599,7 +601,7 @@ el('pane').addEventListener('contextmenu',e=>{const r=e.target.closest('.row');i
   r.classList.contains('sec')?secMenu(r.dataset.s,e.clientX,e.clientY):rowMenu(r.dataset.s,e.clientX,e.clientY)});
 // Clic droit sur un symbole : favoris, ajouter à (dépliant), nouvelle section au-dessus, retirer
 function rowMenu(n,X,Y){const t=t_(),m=el('menu'),F=fav().items,isF=F.includes(n);
-  const draw=open=>{m.innerHTML=`<div class="mh">${esc(n)} <span class="fn">${esc(NAMES[n]||'')}</span></div>`
+  const draw=open=>{m.innerHTML=`<div class="mh">${esc(n)} <span class="fn">${esc(nom(n))}</span></div>`
     +(LIST!=='fav'?`<div class="mi"><button data-a="fav">${esc(isF?t.rmfav:t.addfav)}</button></div>`:'')
     +`<div class="mi"><button data-a="to">${esc(t.addto)}<span style="margin-left:auto">${open?'▾':'▸'}</span></button></div>`
     +(open?`<div id="addto">`+LISTS.filter(l=>l.id!==LIST).map(l=>`<div class="mi sub${l.items.includes(n)?' on':''}"><button data-to="${esc(l.id)}">${esc(lname(l))}<span class="ck"></span></button></div>`).join('')+`</div>`:'')
@@ -619,8 +621,8 @@ function secMenu(sn,X,Y){const t=t_(),m=el('menu');
     if(b.dataset.a==='del'){l.items=l.items.filter(x=>x!==sn);if(l.closed)l.closed=l.closed.filter(x=>x!==sn);store.set('lists',LISTS);closeMenu();list()}
     if(b.dataset.a==='ren')askName(t.rensec,sn.slice(1),v=>{const nm='§'+v;l.items=l.items.map(x=>x===sn?nm:x);if(l.closed)l.closed=l.closed.map(x=>x===sn?nm:x);store.set('lists',LISTS);list()})};
   openMenu(X,Y)}
-function side(){const c=chg(cur);el('dname').textContent=cur.n;if(el('dfull'))el('dfull').textContent=NAMES[cur.n]||'';el('dprice').textContent=fmt(px(cur),cur.d);
-  el('dchg').className=c>=0?'up':'down';el('dchg').textContent=`${c>=0?'+':''}${fmt(c,2)} % ${t_().day}`;el('dsrc').textContent=t_().src[cur.s]}
+function side(){const c=chg(cur);el('dname').textContent=cur.n;if(el('dfull'))el('dfull').textContent=nom(cur.n);el('dprice').textContent=fmt(px(cur),cur.d);
+  el('dchg').className=c>=0?'up':'down';el('dchg').textContent=`${c>=0?'+':''}${fmt(c,2)} % ${t_().day}`;el('dsrc').textContent=DATA.needKey(cur.n)?t_().needkey:DATA.needRelay(cur.n)?t_().needrelay:t_().src[cur.s]}
 
 /* ---------- Barres et menus ---------- */
 const DRAW=[['trend','<path d="M4 19L20 5"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="5" r="1.5"/>'],['hline','<path d="M3 12h18"/>'],['vline','<path d="M12 3v18"/>'],['arrow','<path d="M5 19L19 5M10 5h9v9"/>'],['rect','<rect x="4" y="6" width="16" height="12" rx="1"/>'],['fib','<path d="M3 5h18M3 9.5h18M3 13h18M3 19h18"/>'],
