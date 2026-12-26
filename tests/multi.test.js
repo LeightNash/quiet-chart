@@ -53,11 +53,11 @@ await p.click('#lang');await W(200);ok('langue avec 4 graphes',(await p.getAttri
 // ticks pendant 3 s
 await p.waitForTimeout(3000);ok('direct sur 4 graphes',p.errs.length===0,p.errs.join('|'));
 // fuseau horaire
-const before=await p.textContent('#clock');await p.click('#gear');await p.selectOption('#stz','America/New_York');await W(200);await p.click('#dok');await W(1100);
+const before=await p.textContent('#clock');await p.click('#gear');await p.selectOption('#stz','America/New_York');await W(200);await p.click('#ssave');await W(1100);
 const after=await p.textContent('#clock');ok('fuseau New York',after.includes('New York')&&after.slice(0,2)!==before.slice(0,2),before+' / '+after);
-await p.click('#gear');await p.selectOption('#stz','local');await p.click('#dok');
+await p.click('#gear');await p.selectOption('#stz','local');await p.click('#ssave');
 // sauvegarde : copie et import
-await p.click('#gear');ok('sauvegarde : seulement Exporter et Importer',!(await p.$('#bcp'))&&!(await p.$('#btx'))&&(await p.textContent('#bdl'))==='Exporter'&&(await p.textContent('#bim'))==='Importer');
+await p.click('#gear');await p.click('[data-sec=bk]');ok('sauvegarde : seulement Exporter et Importer',!(await p.$('#bcp'))&&!(await p.$('#btx'))&&(await p.textContent('#bdl'))==='Exporter ma configuration'&&(await p.textContent('#bim'))==='Importer une configuration');
 const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#bdl')]);const txt=fs.readFileSync(await dl.path(),'utf8');
 ok('export de la configuration (fichier)',dl.suggestedFilename()==='quiet-chart-config.json'&&JSON.parse(txt).app==='graphes',dl.suggestedFilename());
 const cfg=JSON.parse(txt);
@@ -68,7 +68,7 @@ await p.setInputFiles('#bin',TMP+'/Ma liste TV.txt');await W(300);
 let L=await LS('lists');const tv=L.find(l=>l.name==='Ma liste TV');ok('import liste TradingView',tv&&tv.items.join()==='CAC40,US500,AAPL,MSFT,MC,BTCUSD',tv&&tv.items.join());
 ok('symboles inconnus signalés',(await p.textContent('#bst')).includes('XYZ'));
 // import config dans un nouveau navigateur vierge
-await p.click('#dok');
+await p.click('#scancel');
 fs.writeFileSync(TMP+'/cfg.json',JSON.stringify(cfg));
 const ctx2=await b.newContext({viewport:{width:1300,height:800}});await mock(ctx2);const q=await ctx2.newPage();q.errs=[];q.on('pageerror',e=>q.errs.push(e.message));
 await q.route('**/lightweight-charts*',r=>r.fulfill({path:LWC,contentType:'application/javascript'}));
@@ -85,7 +85,7 @@ ok('disposition conservée',(await cells())===2);ok('rechargement sans erreur',p
 const m=await mk({width:375,height:780},{isMobile:true,hasTouch:true,dpr:2});
 ok('mobile : bouton ⋯ visible',await m.isVisible('#hmore'));ok('mobile : boutons secondaires cachés',!(await m.isVisible('#gear')));
 await m.tap('#hmore');await m.waitForTimeout(200);ok('mobile : menu ⋯',await m.isVisible('#menu [data-c="gear"]'));
-await m.tap('#menu [data-c="gear"]');await m.waitForTimeout(200);ok('mobile : réglages ouverts depuis ⋯',await m.isVisible('#dlg'));
+await m.tap('#menu [data-c="gear"]');await m.waitForTimeout(200);ok('mobile : réglages ouverts depuis ⋯',await m.isVisible('#settings'));
 const ov=await m.evaluate(()=>document.documentElement.scrollWidth-innerWidth);ok('mobile sans débordement',ov<=1,String(ov));
 await m.screenshot({path:SHOTS+'m-mobile.png'});ok('mobile sans erreur',m.errs.length===0,m.errs.join('|'));
 console.log(R.filter(r=>r[0]!=='PASS'||process.env.ALL).map(r=>r.join(' | ')).join('\n'));console.log('TOTAL',R.filter(r=>r[0]==='PASS').length,'/',R.length);

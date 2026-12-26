@@ -1,8 +1,8 @@
 // Quiet Chart : service worker de l'appli installable.
 // Fichiers du site : réseau d'abord (une modification est vue tout de suite), copie locale si le réseau ou le serveur local ne répond pas.
 // Bibliothèque de graphiques : copie locale d'abord. Les cours (Binance, Yahoo, Twelve Data) ne passent jamais par ici.
-const CACHE = 'quiet-chart-v4';
-const SHELL = ['./', 'index.html', 'css/style.css', 'js/i18n.js', 'js/symbols.js', 'js/data.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon-64.png', 'icons/icon-192.png', 'icons/icon-512.png',
+const CACHE = 'quiet-chart-v6';
+const SHELL = ['./', 'index.html', 'css/style.css', 'js/i18n.js', 'js/symbols.js', 'js/data.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon-64.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'relais/relais.js',
   'fonts/inter-latin.woff2', 'fonts/inter-latin-ext.woff2', 'fonts/inter-vietnamese.woff2', 'fonts/inter-greek.woff2', 'fonts/inter-greek-ext.woff2', 'fonts/inter-cyrillic.woff2', 'fonts/inter-cyrillic-ext.woff2'];
 const LIBS = ['https://unpkg.com/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js'];
 

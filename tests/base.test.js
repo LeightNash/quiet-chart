@@ -121,7 +121,7 @@ await p.keyboard.press('Escape');
 // 11. raccourcis
 await p.keyboard.press('Alt+t');await W();ok('Alt+T = tendance',await p.isVisible('#hint'));await p.keyboard.press('Escape');
 await p.keyboard.press('Alt+v');await p.mouse.click(350,300);await W();ok('Alt+V = verticale',(await draws()).filter(d=>d.type==='vline').length===2);
-await p.click('#gear');await p.click('.kb[data-a="arrow"]');await p.keyboard.press('Alt+g');await W();ok('raccourci personnalisé enregistré',(await LS('keys')).arrow==='Alt+G');await p.click('#dok');
+await p.click('#gear');await p.click('[data-sec=keys]');await p.click('.kb[data-a="arrow"]');await p.keyboard.press('Alt+g');await W();await p.click('#ssave');await W();ok('raccourci personnalisé enregistré',(await LS('keys')).arrow==='Alt+G');
 await p.keyboard.press('Alt+g');await W();ok('raccourci perso actif',(await p.textContent('#hint')).length>0);await p.keyboard.press('Escape');
 await p.keyboard.press('KeyA');await W();ok('lettre ouvre la recherche',await p.isVisible('#sq'));await p.keyboard.press('Escape');
 await p.evaluate(()=>dispatchEvent(new KeyboardEvent('keydown',{key:'k',code:'KeyK',ctrlKey:true,bubbles:true})));await W();ok('Ctrl+K ouvre la recherche',await p.isVisible('#sq'));await p.keyboard.press('Escape');
@@ -143,8 +143,8 @@ ok('nouvelle section au-dessus d’un symbole',L.find(l=>l.id==='us').items.inde
 await p.click('#pane .row.sec[data-s="§Puces"]');await W();ok('section repliée : symboles cachés',!(await p.$('#pane .row[data-s="NVDA"]')));
 await p.click('#pane .row.sec[data-s="§Puces"]');await W();ok('section dépliée',!!(await p.$('#pane .row[data-s="NVDA"]')));
 await p.click('.srt[data-sort="n"]');await W();await p.selectOption('#lsel','fav');await W();
-ok('tri mémorisé par liste : Favoris pas trié',!(await LS('lists')).find(l=>l.id==='fav').sort&&!(await p.textContent('#cols')).includes('↑'));
-await p.selectOption('#lsel','us');await W();ok('…et Actions US toujours triée par symbole',(await LS('lists')).find(l=>l.id==='us').sort.k==='n'&&(await p.textContent('#cols')).includes('↑'));
+ok('tri mémorisé par liste : Favoris pas trié',!(await LS('lists')).find(l=>l.id==='fav').sort&&!(await p.$('#cols [data-i=sortup]')));
+await p.selectOption('#lsel','us');await W();ok('…et Actions US toujours triée par symbole',(await LS('lists')).find(l=>l.id==='us').sort.k==='n'&&!!(await p.$('#cols [data-sort=n] [data-i=sortup]')));
 await p.click('#pane .row.sec[data-s="§Puces"]',{button:'right'});await p.click('#menu [data-a="del"]');await W();L=await LS('lists');ok('supprimer la section garde les symboles',!L.find(l=>l.id==='us').items.includes('§Puces')&&L.find(l=>l.id==='us').items.includes('NVDA'));
 await p.click('#lnew');await p.click('#menu [data-foot="list"]');await p.fill('#anm','Test');await p.press('#anm','Enter');await W();L=await LS('lists');ok('nouvelle liste via le +',L.some(l=>l.name==='Test'));
 ok('nom complet en haut à gauche et dans le panneau',/Apple|Microsoft|NVIDIA|CAC/i.test(await p.textContent('#leg .fn'))&&(await p.textContent('#dfull')).length>2,await p.textContent('#dfull'));
@@ -160,10 +160,10 @@ ok('dessins propres à chaque symbole',(await draws()).length===0);
 await p.click('#hsym');await W();ok('recherche vide = tous les actifs',(await p.$$('#sres button')).length>=40);
 await p.keyboard.type('hermes');await W();await p.keyboard.press('Enter');await W(300);ok('recherche par nom',(await sym())==='RMS');
 // 14. réglages
-await p.click('#gear');for(const id of ['sgrid','sleft','spl'])await p.check('#'+id);await p.fill('#sro','20');await p.dispatchEvent('#sro','input');await p.selectOption('#ssnd','chime');await p.click('#stest');await W(200);await p.click('#dok');await W(200);
+await p.click('#gear');for(const id of ['sgrid','sleft','spl'])await p.check('#'+id);await p.click('[data-sec=scale]');await p.fill('#sro','20');await p.click('[data-sec=alerts]');await p.selectOption('#ssnd','chime');await p.click('#stest');await W(200);await p.click('#ssave');await W(200);
 let Pf=await LS('prefs');ok('réglages enregistrés',Pf.grid&&Pf.left&&Pf.pl&&Pf.ro===20&&Pf.snd==='chime',JSON.stringify(Pf));await shot('14-reglages');
 ok('réglages sans erreur',errs.length===0,errs.join('|'));
-await p.click('#gear');await p.click('#dreset');await W(200);Pf=await LS('prefs');ok('réglages par défaut',!Pf.grid&&!Pf.left);
+await p.click('#gear');await p.click('#sreset');await W(200);await p.click('#ssave');await W(200);Pf=await LS('prefs');ok('réglages par défaut',!Pf.grid&&!Pf.left);
 // dessins avec échelle à gauche : alignement
 // 15. échelle
 for(const s of ['log','inv','auto','rs'])await p.click(`#sc [data-k="${s}"]`);await W();await p.click('#sc [data-k="log"]');await p.click('#sc [data-k="inv"]');
@@ -183,6 +183,116 @@ ok('ordre barre haute conservé',await p.evaluate(()=>{const a=[...document.quer
 await p.click('#hsym');await W(100);await p.keyboard.type('cac40');await W(100);await p.keyboard.press('Enter');await W(300);console.log('SYM',await sym());
 ok('dessins CAC40 conservés',(await draws()).length>=10,String((await draws()).length));
 ok('rechargement sans erreur',errs.length===0,errs.join('|'));await shot('18-reload');
+// 20. nouvelle interface : barres, état des données, icônes, tailles de texte, défilement, chargement
+{
+const u=await b.newPage({viewport:{width:1360,height:800}});await mock(u);const uerr=[];u.on('pageerror',e=>uerr.push(e.message));
+await u.route('**/lightweight-charts*',r=>r.fulfill({path:LWC,contentType:'application/javascript'}));
+await u.goto(URL);await u.waitForTimeout(1200);
+ok('ligne choisie : pas de barre à gauche',await u.evaluate(()=>getComputedStyle(document.querySelector('.row.on')).boxShadow==='none'));
+ok('état écrit une seule fois : rien sous le prix',await u.evaluate(()=>!el('dsrc')&&!el('pst').offsetParent&&el('stat').textContent==='Cours fictifs, relais non installé'),await u.textContent('#stat'));
+await u.evaluate(()=>{toast({s:'CAC40',c:1,v:8000,m:'vendre ?'})});
+ok('alerte : cloche et croix dessinées, titre puis « Alerte déclenchée », pas de barre',await u.evaluate(()=>{const t=document.querySelector('.toast'),c=getComputedStyle(t);return !!t.querySelector('svg[data-i=bell]')&&!!t.querySelector('button svg[data-i=x]')&&/CAC40 au-dessus de/.test(t.querySelector('b').textContent)&&t.querySelector('span').textContent==='Alerte déclenchée'&&c.borderLeftWidth===c.borderTopWidth&&c.borderLeftColor===c.borderTopColor}));
+await u.screenshot({path:SHOTS+'ui-alerte.png'});await u.click('.toast button');ok('la croix ferme l’alerte',!(await u.$('.toast')));
+// signes servant d'icône, points médians et points de suspension : balaye la page, les menus et les fenêtres, en fr et en en
+const scan=()=>u.evaluate(()=>{const bad=/[×✕✖▲▼▸▾◂►◄✓✔✗⋯…•●○◌★☆⇅⟲↺↻↑↓←→↗·§]|🔔/,out=[],w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
+  while(n=w.nextNode()){const p=n.parentElement;if(!p.closest('script,style,footer .attr')&&bad.test(n.textContent))out.push(n.textContent.trim().slice(0,40))}
+  document.querySelectorAll('[title],[aria-label],[placeholder]').forEach(e=>['title','aria-label','placeholder'].forEach(a=>{const v=e.getAttribute(a);if(v&&!e.closest('footer .attr')&&bad.test(v))out.push(a+'='+v.slice(0,40))}));return out});
+const noName=()=>u.evaluate(()=>[...document.querySelectorAll('button')].filter(x=>x.offsetParent&&!x.textContent.trim()&&!x.title&&!x.getAttribute('aria-label')).map(x=>x.outerHTML.slice(0,80)));
+const sizes=()=>u.evaluate(()=>[...new Set([...document.querySelectorAll('body *')].filter(e=>e.offsetParent&&!e.closest('#chart,#labs,.sc,svg')&&([...e.childNodes].some(c=>c.nodeType===3&&c.textContent.trim())||/INPUT|SELECT|TEXTAREA/.test(e.tagName))).map(e=>getComputedStyle(e).fontSize))]);
+const SZ=['12px','14px','16px','26px'];let found=[],unnamed=[],fs_=new Set();
+const look=async()=>{found.push(...await scan());unnamed.push(...await noName());(await sizes()).forEach(x=>fs_.add(x))};
+for(let l=0;l<2;l++){
+  await look();
+  await u.click('#gear');for(const k of ['disp','scale','data','alerts','bk','keys']){await u.click(`[data-sec=${k}]`);await look()}await u.click('#gear');
+  await u.click('#pill');await look();await u.click('#dx');
+  await u.evaluate(()=>welcome());await look();await u.click('#dx');
+  await u.evaluate(()=>{D=[{type:'hline',pts:[{t:null,p:cur.live}],c:COL[0]},{type:'text',pts:[{t:data[data.length-20].time,p:cur.live}],txt:'a',c:COL[0],hid:true}];objTree()});await look();await u.click('#dx');
+  for(const id of ['#ind','#layb','#prof']){await u.click(id);await look();await u.keyboard.press('Escape')}
+  await u.click('.row[data-s]:not(.sec)',{button:'right'});await look();await u.click('#menu [data-a="to"]');await look();await u.keyboard.press('Escape');
+  await u.click('#ta');await u.evaluate(()=>{addAlert(cur.live*2)});await look();await u.evaluate(()=>{ALS.length=0;sel=null;chip();tab='w';list()});
+  await u.click('#cols [data-sort=p]');await look();
+  await u.click('#lang');await u.waitForTimeout(200)}
+await u.selectOption('#lsel','idx');await look();
+ok('listes à sections : le préfixe interne des sections n’est jamais affiché',!!(await u.$('#pane .row.sec svg[data-i=down]'))&&!(await u.evaluate(()=>document.querySelector('.app').innerText)).includes('§')&&!found.some(x=>x.includes('§')));
+ok('aucun signe servant d’icône, point médian ou points de suspension (fr et en)',!found.length,[...new Set(found)].join(' ; '));
+ok('chaque bouton sans texte garde un nom',!unnamed.length,[...new Set(unnamed)].join(' ; '));
+ok('4 tailles de texte seulement',[...fs_].every(x=>SZ.includes(x)),[...fs_].join(' '));
+// les feuilles chargées en file:// ne sont pas lisibles depuis la page : on lit le fichier
+const css=require('fs').readFileSync(path.resolve(__dirname,'../css/style.css'),'utf8').replace(/@font-face\{[^}]*\}/g,'');
+const fsz=[...css.matchAll(/font(?:-size)?:\s*(?:\d{3} )?([\d.]+)px/g)].map(x=>x[1]),jsz=[...require('fs').readFileSync(path.resolve(__dirname,'../js/app.js'),'utf8').matchAll(/font-size:\s*([\d.]+)px/g)].map(x=>x[1]);
+ok('CSS et styles en ligne : 4 tailles seulement',fsz.length>20&&[...fsz,...jsz].every(x=>['12','14','16','26'].includes(x)),[...new Set([...fsz,...jsz])].join(' '));
+ok('barres de défilement fines sans flèches ni fond',/::-webkit-scrollbar\{width:8px;height:8px;background:transparent\}/.test(css)&&/::-webkit-scrollbar-button,::-webkit-scrollbar-corner\{display:none/.test(css));
+// chargement : forme du graphe à la place du graphe, rien ne bouge
+const box=()=>u.evaluate(()=>['#wrap','aside','footer','header'].map(q=>{const r=document.querySelector(q).getBoundingClientRect();return [r.x,r.y,r.width,r.height].join()}).join('|'));
+const before=await box(),ps=await u.evaluate(()=>chart.priceScale('right').width());
+await u.evaluate(()=>loading(true));await u.waitForTimeout(100);
+const sk=await u.evaluate(()=>{const s=document.querySelector('#wrap>.skel'),w=el('wrap').getBoundingClientRect(),c=s.querySelector('.ss').getBoundingClientRect();return {vis:getComputedStyle(s).display,chart:getComputedStyle(el('chart')).visibility,right:Math.abs(c.right-w.right),w:c.width,spin:getComputedStyle(el('wrap'),'::after').content}});
+ok('chargement : forme grise à la place du graphe et de son échelle, sans rond',sk.vis==='block'&&sk.chart==='hidden'&&sk.right<1&&Math.abs(sk.w-ps)<1&&sk.spin==='none',JSON.stringify(sk)+' '+ps);
+ok('chargement : rien ne bouge',before===await box());
+await u.screenshot({path:SHOTS+'ui-chargement.png'});
+await u.evaluate(()=>loading(false));ok('données arrivées : la forme grise disparaît',await u.evaluate(()=>!document.querySelector('.skel').offsetParent&&getComputedStyle(el('chart')).visibility==='visible'));
+ok('nouvelle interface sans erreur',!uerr.length,uerr.join('|'));await u.close();
+}
+// 18 bis. réglages à la place du graphique
+{const c=await b.newContext({viewport:{width:1360,height:800}});await mock(c);const s=await c.newPage(),serr=[];s.on('pageerror',e=>serr.push(e.message));
+await s.route('**/lightweight-charts*',r=>r.fulfill({path:LWC,contentType:'application/javascript'}));await s.goto(URL);await s.waitForTimeout(1200);
+const S=['disp','scale','data','alerts','bk','keys'],tab=k=>s.click(`[data-sec=${k}]`);
+const stored=()=>s.evaluate(()=>JSON.stringify(['gm2-prefs','gm2-keys','gm2-rf','gm2-bsec','qc-abk','qc-tdkey','qc-relay'].map(k=>localStorage.getItem(k))));
+await s.click('#layb');await s.click('#menu [data-l="4"]');await s.waitForTimeout(400);
+await s.evaluate(()=>{D=[{type:'hline',pts:[{t:null,p:cur.live}],c:COL[0]}];chart.timeScale().setVisibleLogicalRange({from:data.length-90,to:data.length-30})});await s.waitForTimeout(200);
+const view=()=>s.evaluate(()=>({pos:chart.timeScale().scrollPosition(),bs:chart.timeScale().options().barSpacing,d:D.length,n:document.querySelectorAll('#grid .cell').length,tool,
+  size:['#wrap','#chart table','.sub .sc'].map(q=>{const r=document.querySelector(q).getBoundingClientRect();return Math.round(r.width)+'x'+Math.round(r.height)}).join()}));
+const same=(a,b)=>Math.abs(a.pos-b.pos)<1.5&&Math.abs(a.bs-b.bs)<.1&&a.d===b.d&&a.n===b.n&&a.size===b.size;
+const v0=await view();await s.click('#gear');
+ok('réglages à la place du graphique, sans fenêtre',await s.evaluate(()=>{const r=el('settings').getBoundingClientRect(),hid=q=>getComputedStyle(document.querySelector(q)).visibility==='hidden';return r.top===44&&r.width===innerWidth&&['main','aside','footer','nav#tools'].every(hid)&&getComputedStyle(el('dlg')).display==='none'}));
+ok('6 rubriques dans l’ordre',(await s.$$eval('.snav button',x=>x.map(n=>n.textContent).join()))==='Affichage,Échelle,Données,Alertes,Sauvegarde,Raccourcis');
+const IDS={disp:['sup','sdown','sgrid','scd','sleft','spl','stz'],scale:['sro','smin','smax','smt','smb','sfol','sfle'],data:['stdk','srelay','srtest','srfm','rfest','tdst'],alerts:['snot','ssnd','stest'],bk:['abon','abdir','abnow','bsec','bim','bdl','abst','ablast'],keys:['kreset']};
+const miss=[];for(const k of S){await tab(k);for(const id of IDS[k])if(!(await s.isVisible('#'+id))&&!(id==='abdir'&&!(await s.evaluate(()=>ABK.fs()))))miss.push(id);
+  for(const id of ['sreset','scancel','ssave'])if(!(await s.isVisible('#'+id)))miss.push(k+'/'+id)}
+await tab('data');await s.selectOption('#srfm','man');for(const id of ['srfc','srfl'])if(!(await s.isVisible('#'+id)))miss.push(id);
+await tab('keys');const nk=await s.$$eval('.kb',x=>x.length);
+ok('chaque réglage présent dans sa rubrique',!miss.length&&nk===await s.evaluate(()=>Object.keys(DEFK).length),miss.join()+' '+nk);
+ok('interrupteurs : vraies cases à cocher liées à leur texte',await s.evaluate(()=>[...document.querySelectorAll('#settings input[type=checkbox]')].every(i=>i.classList.contains('tg')&&i.labels.length&&i.labels[0].textContent.trim())));
+await tab('disp');await s.focus('#sgrid');await s.keyboard.press('Space');const kb=await s.isChecked('#sgrid');await s.click('label[for=sgrid] .stx');
+ok('interrupteur au clavier et par son texte',kb&&!(await s.isChecked('#sgrid')));
+// les raccourcis du graphique n'agissent pas
+await s.click('.snav button[aria-current=true]');for(const k of ['Alt+t','Alt+i','KeyA','Control+k','Delete'])await s.keyboard.press(k);
+ok('raccourcis du graphique sans effet pendant les réglages',await s.evaluate(()=>tool==='cur'&&!SC.inv&&D.length===1&&getComputedStyle(el('menu')).display==='none'&&document.body.classList.contains('cfg')));
+const change=async()=>{await tab('disp');await s.evaluate(()=>{el('sup').value='#123456'});await s.check('#sgrid');await s.selectOption('#stz','UTC');
+  await tab('scale');await s.fill('#smt','22');await s.uncheck('#sfol');await tab('data');await s.fill('#stdk','ma-cle');await s.fill('#srelay','https://relais.test');await s.selectOption('#srfm','man');await s.selectOption('#srfc','30');
+  await tab('alerts');await s.selectOption('#ssnd','ding');await tab('bk');await s.uncheck('#bsec');await s.check('#abon');
+  await tab('keys');await s.click('.kb[data-a=arrow]');await s.keyboard.press('Alt+g')};
+const s0=await stored();await change();
+await tab('disp');const kept=await s.evaluate(()=>el('sup').value==='#123456'&&el('sgrid').checked&&el('stdk').value==='ma-cle'&&document.querySelector('.kb[data-a=arrow]').textContent==='Alt+G');
+ok('changer de rubrique ne perd rien',kept);
+await s.click('#lang');ok('changer de langue ne perd rien',await s.evaluate(()=>el('sup').value==='#123456'&&el('stdk').value==='ma-cle'&&el('srfc').value==='30'&&document.querySelector('.kb[data-a=arrow]').textContent==='Alt+G'&&el('ssave').textContent==='Save settings'));await s.click('#lang');
+ok('rien n’est écrit avant d’enregistrer',(await stored())===s0);
+await s.click('#scancel');await s.waitForTimeout(200);
+ok('Annuler ne garde rien (dont clé et relais)',(await stored())===s0&&await s.evaluate(()=>!document.body.classList.contains('cfg')&&!el('settings').innerHTML));
+let v=await view();ok('retour au graphique intact avec 4 graphiques',same(v0,v)&&await s.isVisible('footer .attr'),JSON.stringify([v0,v]));
+await s.click('#gear');await change();await s.keyboard.press('Escape');ok('Échap depuis un champ : rien gardé',(await stored())===s0&&!(await s.isVisible('#settings')));
+await s.click('#gear');await change();await s.click('#gear');ok('second clic sur Réglages : rien gardé',(await stored())===s0&&!(await s.isVisible('#settings')));
+await s.click('#gear');await s.click('#hsym');ok('un bouton de la barre du haut ramène au graphique sans rien garder',(await stored())===s0&&!(await s.isVisible('#settings'))&&await s.isVisible('#sq'));await s.keyboard.press('Escape');
+// fenêtre redimensionnée pendant les réglages
+await s.click('#gear');await s.setViewportSize({width:1100,height:700});await s.waitForTimeout(300);await s.click('#scancel');await s.waitForTimeout(300);v=await view();
+ok('fenêtre redimensionnée pendant les réglages : graphiques à la bonne taille',await s.evaluate(()=>Math.abs(document.querySelector('#chart table').getBoundingClientRect().width-el('wrap').clientWidth)<3&&[...document.querySelectorAll('.sub .sc')].every(c=>Math.abs(c.querySelector('table').getBoundingClientRect().width-c.clientWidth)<3))&&Math.abs(v.pos-v0.pos)<1.5&&v.d===1&&v.n===4,JSON.stringify(v));
+await s.setViewportSize({width:1360,height:800});await s.waitForTimeout(300);
+// enregistrer sans rien changer : ne recharge pas, ne déplace pas
+const nl=await s.evaluate(()=>{window.__n=0;const a=startTickers,b=load;startTickers=()=>{__n++;a()};load=k=>{__n++;b(k)};return loadId});const v1=await view();
+await s.click('#gear');await s.click('#ssave');ok('Enregistrer sans changement : aucune donnée rechargée, vue intacte',await s.evaluate(n=>__n===0&&loadId===n,nl)&&same(v1,await view()));
+// couleur seule : le cadrage reste
+await s.click('#gear');await s.evaluate(()=>{el('sup').value='#00aaff'});await s.click('#ssave');await s.waitForTimeout(200);const v2=await view();
+ok('Enregistrer une couleur : cadrage gardé, pas de rechargement',same(v1,v2)&&await s.evaluate(()=>__n===0&&main.options().upColor==='#00aaff'),JSON.stringify([v1,v2]));
+await s.click('#gear');await change();await s.click('#ssave');await s.waitForTimeout(600);
+ok('clé ou relais changé : données relancées',await s.evaluate(()=>__n>0));
+await s.reload();await s.waitForTimeout(1500);
+ok('Enregistrer garde tout après rechargement',await s.evaluate(()=>{const j=k=>JSON.parse(localStorage.getItem(k));const p=j('gm2-prefs');return p.up==='#123456'&&p.grid&&p.tz==='UTC'&&p.mt===22&&!p.fol&&p.snd==='ding'&&j('gm2-keys').arrow==='Alt+G'&&j('gm2-rf').mode==='man'&&j('gm2-rf').c===30&&j('gm2-bsec')===false&&j('qc-abk').on===true&&localStorage.getItem('qc-tdkey')==='ma-cle'&&localStorage.getItem('qc-relay')==='https://relais.test'}),await stored());
+await s.click('#gear');await s.click('#sreset');const s1=await stored();
+ok('par défaut : remplit l’écran sans rien enregistrer ni toucher clé, relais, sauvegarde, raccourcis',await s.evaluate(()=>el('sup').value===DEFP.up&&!el('sgrid').checked&&el('smt').value==='10'&&el('stdk').value==='ma-cle'&&el('srelay').value==='https://relais.test'&&!el('bsec').checked&&document.querySelector('.kb[data-a=arrow]').textContent==='Alt+G')&&JSON.parse(JSON.parse(s1)[0]).up==='#123456');
+await tab('keys');await s.click('#kreset');ok('raccourcis par défaut : seulement après enregistrement',(await s.textContent('.kb[data-a=arrow]'))==='Aucun'&&(await stored())===s1);
+await s.click('#ssave');ok('valeurs par défaut enregistrées',await s.evaluate(()=>{const p=JSON.parse(localStorage.getItem('gm2-prefs'));return p.up===DEFP.up&&!p.grid&&p.mt===10&&JSON.parse(localStorage.getItem('gm2-keys')).arrow===''&&localStorage.getItem('qc-tdkey')==='ma-cle'}));
+ok('réglages : aucune erreur',!serr.length,serr.join('|'));await c.close()}
+
 // 19. mobile
 const m=await b.newPage({viewport:{width:375,height:780},deviceScaleFactor:2,isMobile:true,hasTouch:true});await mock(m);const merr=[];m.on('pageerror',e=>merr.push(e.message));
 await m.route('**/lightweight-charts*',r=>r.fulfill({path:LWC,contentType:'application/javascript'}));

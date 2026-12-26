@@ -20,14 +20,16 @@ ok('sans relais : « relais non installé »',/relais non installé/.test(await 
 ok('sans relais : aucun appel',!p.cnt.relay,p.cnt.relay);
 ok('sans relais : le reste marche (fictif)',await p.evaluate(()=>data.length>100));
 await p.evaluate(()=>{cur=U.CAC40;load(true)});await p.waitForTimeout(400);
-const aff=p=>p.evaluate(()=>({leg:el('leg').textContent,src:el('dsrc').textContent,nom:el('dfull').textContent,tag:!!document.querySelector('#leg .tag'),d:document.querySelectorAll('.row .n sup').length}));
-let a=await aff(p);ok('sans relais : ni « Différé » ni « Yahoo », source « Fictif »',!a.tag&&!a.d&&/Fictif/.test(a.src)&&!/Yahoo/.test(a.src),JSON.stringify(a));
+const aff=p=>p.evaluate(()=>({leg:el('leg').textContent,src:el('stat').textContent,nom:el('dfull').textContent,tag:!!document.querySelector('#leg .tag'),d:document.querySelectorAll('.row .n sup').length}));
+let a=await aff(p);ok('sans relais : ni « Différé » ni « Yahoo », source « Fictif »',!a.tag&&!a.d&&/fictif/i.test(a.src)&&!/Yahoo/.test(a.src),JSON.stringify(a));
 await p.click('#lang');await p.waitForTimeout(400);a=await aff(p);ok('en anglais : nom et source traduits',a.nom==='CAC 40 index'&&/CAC 40 index/.test(a.leg)&&/Sample/.test(a.src),JSON.stringify(a));
 ok('en anglais : recherche dans les deux langues',await p.evaluate(()=>findSyms('volatility').includes('VIX')&&findSyms('volatilité').includes('VIX')&&findSyms('gold').includes('GOLD')));
-await p.evaluate(()=>{cur=U.SPY;load(true)});await p.waitForTimeout(400);a=await aff(p);ok('ni clé ni relais : même message en haut et sous le prix, nom anglais',a.src===await st(p)&&/Twelve Data key/.test(a.src)&&a.nom==='S&P 500 ETF',JSON.stringify(a));
+await p.evaluate(()=>{cur=U.SPY;load(true)});await p.waitForTimeout(400);a=await aff(p);ok('ni clé ni relais : message écrit une seule fois (pastille), nom anglais',/Twelve Data key/.test(a.src)&&a.nom==='S&P 500 ETF'&&await p.evaluate(()=>!el('dsrc')&&!el('pst').offsetParent),JSON.stringify(a));
 ok('sans relais : aucune erreur',!p.errs.length,p.errs.join('|'));await p.close();
 p=await open({relay:'https://relais.test/'});
-ok('avec relais : « Réel · Yahoo · différé 15 min »',/Yahoo/.test(await st(p))&&/différé/.test(await st(p)),await st(p));
+ok('avec relais : « Réel, Yahoo, différé 15 min »',/Yahoo/.test(await st(p))&&/différé 15 min/.test(await st(p)),await st(p));
+ok('données différées : pas de point « en direct »',!(await p.isVisible('#pdot')));
+await p.click('#pill');ok('la source de l’actif est dans la fenêtre de la pastille',/Source : Yahoo/.test(await p.textContent('#cisrc'))&&(await p.textContent('#cisrc')).startsWith(await p.evaluate(()=>cur.n)),await p.textContent('#cisrc'));await p.click('#dx');
 let s=await p.evaluate(()=>({real:cur.real,n:data.length,last:data[data.length-1].close,day:data.every(x=>x.time%86400===0),noNull:data.every(x=>x.close!=null)}));
 ok('historique réel chargé',s.real&&s.n>=300&&Math.abs(s.last-372.65)<.01,JSON.stringify(s));
 ok('bougies journalières calées sur la date',s.day);ok('trous de Yahoo ignorés',s.noNull);
@@ -47,10 +49,11 @@ ok('week-end : « marché fermé »',/marché fermé/.test(await st(p)),await st
 p=await open({relay:'https://relais.test',o:{relayDown:true}});ok('relais en panne : message clair, données fictives',/injoignable/.test(await st(p))&&await p.evaluate(()=>data.length>100),await st(p));
 ok('relais en panne : aucune erreur',!p.errs.length,p.errs.join('|'));await p.close();
 // réglages : saisie et bouton Tester
-p=await open({});await p.click('#gear');await p.waitForTimeout(300);
+p=await open({});await p.click('#gear');await p.click('[data-sec=data]');await p.waitForTimeout(300);
 await p.fill('#srelay','https://pas-un-relais.test');await p.click('#srtest');await p.waitForTimeout(500);ok('Tester : mauvaise adresse signalée',/Pas de relais/.test(await p.textContent('#srst')),await p.textContent('#srst'));
-await p.fill('#srelay','https://relais.test/');await p.dispatchEvent('#srelay','change');await p.waitForTimeout(800);
+await p.fill('#srelay','https://relais.test/');await p.click('#srtest');await p.waitForTimeout(800);
 ok('Tester : bonne adresse confirmée',/Relais trouvé/.test(await p.textContent('#srst')),await p.textContent('#srst'));
+ok('Tester : rien n’est enregistré',await p.evaluate(()=>!localStorage.getItem('qc-relay')));await p.click('#ssave');await p.waitForTimeout(800);
 ok('adresse enregistrée et cours activés',await p.evaluate(()=>localStorage.getItem('qc-relay')==='https://relais.test/'&&cur.real),await st(p));
 // indices, taux, actions US via le relais
 await p.evaluate(()=>{cur=U.US500;tf=86400;load(true)});await p.waitForTimeout(500);ok('S&P 500 réel via le relais',await p.evaluate(()=>cur.real)&&/Yahoo/.test(await st(p)),await st(p));

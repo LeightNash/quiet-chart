@@ -51,7 +51,7 @@ const show=(p,n,tf)=>p.evaluate(async([n,T])=>{TD.stamps=[];TD.pause=0;try{local
  for(const s of all){const r=await show(p,s,86400);const crypto=r.src==='Binance';
    if(r.hidden||r.bad||r.len<50)probs.push(s+' graphe '+JSON.stringify(r));
    if(crypto&&!r.real)probs.push(s+' crypto pas réelle');
-   if(!crypto&&!/Fictif|fictives/.test(r.st))probs.push(s+' pastille « '+r.st+' »')}
+   if(!crypto&&!/fictif/i.test(r.st))probs.push(s+' pastille « '+r.st+' »')}
  ok(`rien d’installé : ${all.length} symboles, crypto réelle, reste fictif clairement indiqué`,!probs.length,probs.slice(0,10).join(' ; '));
  ok('rien d’installé : aucune erreur',!p.errs.length,p.errs.slice(0,3).join('|'));await p.context().close()}
 
@@ -78,16 +78,18 @@ const show=(p,n,tf)=>p.evaluate(async([n,T])=>{TD.stamps=[];TD.pause=0;try{local
  await p.evaluate(()=>creditsInfo());await p.waitForTimeout(200);
  ok('téléphone + anglais : fenêtre « How it works » lisible',await p.evaluate(()=>{const b=document.querySelector('#dlg .box').getBoundingClientRect();return /How it works/.test(el('dt').textContent)&&b.width<=innerWidth}));
  await p.evaluate(()=>closeDlg());await p.evaluate(()=>el('gear').click());await p.waitForTimeout(200);
- ok('téléphone : réglages dans l’écran',await p.evaluate(()=>{const b=document.querySelector('#dlg .box').getBoundingClientRect();return b.width<=innerWidth&&b.bottom<=innerHeight+1}));
- await p.evaluate(()=>closeDlg());
- const fr=await p.evaluate(()=>{const miss=[];['fr','en'].forEach(l=>{const t=T[l];['needrelay','relayold','dailyonly','livetsy','liveyh','yhclosed','golive','proftip','profh','bdl','bim','bhelp'].forEach(k=>{if(!t[k])miss.push(l+'.'+k)});Object.keys(T.fr.lists).forEach(k=>{if(!T.en.lists[k])miss.push('en.lists.'+k)})});return miss});
+ const bad=[];for(const k of ['disp','scale','data','alerts','bk','keys']){await p.tap(`[data-sec=${k}]`);bad.push(...await p.evaluate(k=>{const s=el('settings'),r=s.getBoundingClientRect(),out=[];if(r.width>innerWidth||r.bottom>innerHeight+1||s.scrollWidth>s.clientWidth+1||document.documentElement.scrollWidth>innerWidth+1)out.push(k+' déborde');
+   s.querySelectorAll('.snav button,.spanel:not([hidden]) :is(input:not([type=file]),select,button),.sact button').forEach(n=>{if(!n.offsetParent)return;n.scrollIntoView({block:'center'});const q=n.getBoundingClientRect();if(q.left<0||q.right>innerWidth+1||q.top<43||q.bottom>innerHeight+1)out.push(k+' '+(n.id||n.textContent))});return out},k))}
+ ok('téléphone : réglages dans l’écran, tout atteignable',!bad.length,bad.join(' ; '));
+ await p.evaluate(()=>closeSettings());
+ const fr=await p.evaluate(()=>{const miss=[];['fr','en'].forEach(l=>{const t=T[l];['needrelay','relayold','dailyonly','livetsy','liveyh','yhclosed','golive','proftip','profh','bdl','bim','sreset','scancel','ssave','cfgf','abfold','bsech','tdused','tdcount','cup','cdown','sec'].forEach(k=>{if(!t[k])miss.push(l+'.'+k)});Object.keys(T.fr.lists).forEach(k=>{if(!T.en.lists[k])miss.push('en.lists.'+k)})});return miss});
  ok('traductions : aucun texte manquant en français ou en anglais',!fr.length,fr.join(','));
  ok('E : aucune erreur',!p.errs.length,p.errs.slice(0,3).join('|'));await p.context().close()}
 
 // ---------- F. Export puis import dans un navigateur vierge (avec profils) ----------
 {const p=await open({key:'CLE-SECRETE-123',relay:'https://relais.test',time:null});
  await p.evaluate(()=>{PRF.create('Crypto');LISTS.find(l=>l.id==='fav').items.push('PEPEUSD');store.set('lists',LISTS)});
- await p.evaluate(()=>el('gear').click());const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#bdl')]);const file=await dl.path();
+ await p.evaluate(()=>el('gear').click());await p.click('[data-sec=bk]');const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#bdl')]);const file=await dl.path();
  const cfg=JSON.parse(fs.readFileSync(file,'utf8'));ok('export : clé et relais seulement dans « secrets » (pas dans les données ni les profils)',cfg.secrets&&cfg.secrets.tdkey==='CLE-SECRETE-123'&&!JSON.stringify({d:cfg.data,p:cfg.profiles}).includes('CLE-SECRETE-123')&&!JSON.stringify({d:cfg.data,p:cfg.profiles}).includes('relais.test'));
  const q=await open({time:null});await q.evaluate(()=>el('gear').click());await q.setInputFiles('#bin',file);await q.waitForTimeout(1500);
  const r=await q.evaluate(()=>({fav:LISTS.find(l=>l.id==='fav').items.includes('PEPEUSD'),prof:PRF.get().cur,n:Object.keys(PRF.get().all).length}));

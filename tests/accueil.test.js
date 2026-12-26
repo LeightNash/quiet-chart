@@ -19,7 +19,7 @@ await p.fill('#wkey','bonne-cle');await p.click('#wkok');await W(500);ok('clé v
 await p.fill('#wrel','https://pas-un-relais.test');await p.click('#wrok');await W(800);ok('mauvaise adresse de relais : message',/Pas de relais/.test(await p.textContent('#wrst')));
 await p.fill('#wrel','https://relais.test/');await p.click('#wrok');await W(800);ok('relais trouvé : enregistré',/Relais trouvé/.test(await p.textContent('#wrst'))&&(await p.evaluate(()=>localStorage.getItem('qc-relay')))==='https://relais.test');
 await p.click('#wcopy');await W(400);ok('copier le code en local (file://) : indique le fichier',/relais\/relais\.js/.test(await p.textContent('#wrst')));
-ok('bouton Commencer',(await p.textContent('#dok'))==='Commencer');await p.click('#dok');await W();
+ok('bouton « Fermer l’assistant »',(await p.textContent('#dok'))==='Fermer l’assistant');await p.click('#dok');await W();
 await p.reload();await W(1500);ok('pas d’écran d’accueil au 2e lancement',!(await p.isVisible('#dlg')));
 await p.click('#hmore').catch(()=>{});await p.evaluate(()=>el('hmore').click());await W();
 ok('assistant dans le menu « … »',/Assistant de configuration/.test(await p.textContent('#menu')));await p.keyboard.press('Escape');
@@ -40,8 +40,20 @@ ok('police Inter chargée depuis le dossier',await f.evaluate(async()=>{await do
 ok('aucun appel à Google Fonts',!g.length,g.join(' '));await f.close()}
 const css=fs.readFileSync(path.resolve(__dirname,'../css/style.css'),'utf8'),sw=fs.readFileSync(path.resolve(__dirname,'../sw.js'),'utf8'),pol=[...css.matchAll(/url\(\.\.\/(fonts\/[^)]+)\)/g)].map(m=>m[1]);
 ok('polices : fichiers présents et dans la copie hors ligne',pol.length===7&&pol.every(x=>fs.existsSync(path.resolve(__dirname,'..',x))&&sw.includes("'"+x+"'")));
+// copie hors ligne : petit serveur local, puis réseau coupé ; la bibliothèque de graphiques vient de node_modules (aucun appel à unpkg)
+{const root=path.resolve(__dirname,'..'),T={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css',png:'image/png',woff2:'font/woff2',webmanifest:'application/manifest+json'};
+const srv=require('http').createServer((q,r)=>{const u=decodeURIComponent(q.url.split('?')[0]).slice(1)||'index.html',f=path.join(root,u);if(!f.startsWith(root)||!fs.existsSync(f)||!fs.statSync(f).isFile()){r.statusCode=404;return r.end()}r.writeHead(200,{'content-type':T[path.extname(f).slice(1)]||'application/octet-stream','cache-control':'no-store'});r.end(fs.readFileSync(f))});
+await new Promise(k=>srv.listen(0,'localhost',k));const base='http://localhost:'+srv.address().port+'/';
+process.env.PLAYWRIGHT_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS='1';
+const c=await b.newContext();await mock(c);await c.route('**/unpkg.com/**',r=>r.fulfill({path:LWC,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}}));
+const o=await c.newPage(),oe=[];o.on('pageerror',e=>oe.push(e.message));await o.goto(base);await o.evaluate(()=>navigator.serviceWorker.ready);await o.waitForTimeout(800);
+const miss=await o.evaluate(async l=>{const bad=[];for(const u of l)if(!(await caches.match(u)))bad.push(u);return bad},['','index.html','manifest.webmanifest','relais/relais.js',...['css','js','icons','fonts'].flatMap(d=>fs.readdirSync(path.join(root,d)).filter(n=>!/\.txt$/.test(n)&&n!=='icon.svg'/* appelée nulle part */).map(n=>d+'/'+n))]);
+ok('copie hors ligne : tous les fichiers du site',!miss.length,miss.join());
+srv.closeAllConnections();await new Promise(k=>srv.close(k));await c.setOffline(true);await o.reload();await o.waitForTimeout(1500);
+ok('sans réseau : le site se recharge',await o.evaluate(()=>typeof LightweightCharts==='object'&&!!document.querySelector('#chart table')&&getComputedStyle(document.querySelector('.app')).display==='grid'&&el('tools').children.length>0)&&!oe.length,oe.join('|'));
+ok('sans réseau : le code du relais reste le bon',await o.evaluate(()=>fetch('relais/relais.js').then(r=>r.text()).then(t=>!/<html/i.test(t))));await c.close()}
 // réglages des bougies
 await p.click('#gear');await W();ok('pastilles de couleur des bougies visibles',await p.evaluate(()=>['sup','sdown'].every(i=>el(i).getBoundingClientRect().width>=30)));
-await p.evaluate(()=>{const i=el('sup');i.value='#0000ff';i.dispatchEvent(new Event('input',{bubbles:true}))});await W();ok('couleur haussière appliquée',await p.evaluate(()=>main.options().upColor==='#0000ff'));await p.click('#dok');
+await p.evaluate(()=>{const i=el('sup');i.value='#0000ff';i.dispatchEvent(new Event('input',{bubbles:true}))});await W();ok('couleur pas encore appliquée avant d’enregistrer',await p.evaluate(()=>main.options().upColor!=='#0000ff'));await p.click('#ssave');await W();ok('couleur haussière appliquée',await p.evaluate(()=>main.options().upColor==='#0000ff'));
 ok('aucune erreur',!p.errs.length,p.errs.join('|'));
 await b.close();R.forEach(r=>console.log(r.join(' | ')));console.log('TOTAL',R.filter(r=>r[0]==='PASS').length,'/',R.length)})();

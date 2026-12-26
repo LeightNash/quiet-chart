@@ -49,15 +49,15 @@ const w1=await p.evaluate(()=>document.querySelector('aside').getBoundingClientR
 await p.dblclick('#split');await W();ok('double-clic : taille par défaut',Math.abs(await p.evaluate(()=>document.querySelector('aside').getBoundingClientRect().width)-310)<3);
 ok('pas d’onglet IA dans le panneau',!(await p.$('#ti'))&&!(await p.$('.ai')));
 await p.click('#prof');await W();ok('profils : phrase d’exemple retirée',!/Exemple|Example/.test(await p.textContent('#menu')));await p.keyboard.press('Escape');await p.mouse.click(600,500);
-await p.click('#gear');await W();ok('réglages : champs numériques compacts',await p.evaluate(()=>el('sro').getBoundingClientRect().width<100&&el('ssnd').getBoundingClientRect().width<170));
+await p.click('#gear');await W();const w=async(k,id)=>{await p.click(`[data-sec=${k}]`);return (await p.$eval('#'+id,e=>e.getBoundingClientRect().width))};const wr=await w('scale','sro'),ws=await w('alerts','ssnd');ok('réglages : champs numériques compacts',wr>0&&wr<100&&ws>0&&ws<170,wr+' '+ws);await p.click('[data-sec=keys]');
 await p.click('.kb[data-a="arrow"]');await W();ok('raccourci : indique Échap ou clic gauche',/Échap ou clic gauche/.test(await p.textContent('.kb[data-a="arrow"]')));
-await p.click('#df h3');await W();ok('clic gauche annule la capture',!/Appuyez/.test(await p.textContent('.kb[data-a="arrow"]')));await p.click('#dok');
+await p.click('#settings h2:visible');await W();ok('clic gauche annule la capture',!/Appuyez/.test(await p.textContent('.kb[data-a="arrow"]')));await p.click('#scancel');
 await p.evaluate(()=>{const l=LISTS.find(l=>l.id==='idx');store.set('lists',LISTS)});await p.reload();await W(900);
 await p.evaluate(()=>{cur=U.BTCUSD;tf=3600;IND.ema[0].on=true;IND.ema[0].vis=undefined;delete IND.ema[0].vis;IND.ema[0].hid=false;load()});await W(900);
 const pt=await p.evaluate(()=>{const a=emaOf(IND.ema[0].p),q=a[a.length-30],r=el('wrap').getBoundingClientRect();return {x:r.left+t2x(q.time),y:r.top+p2y(q.value)}});
 await p.mouse.click(pt.x,pt.y,{button:'right'});await W();ok('clic droit sur la courbe EMA du graphe : menu de l’indicateur',/MME 9/.test(await p.textContent('#menu'))&&!!(await p.$('#menu [data-a="vis"]')));await p.keyboard.press('Escape');await p.mouse.click(700,600);
 await p.click('#lnew');await W();ok('fenêtre du + entièrement dans l’écran',await p.evaluate(()=>{const r=el('menu').getBoundingClientRect();return r.right<=innerWidth&&r.left>=0&&r.bottom<=innerHeight}));await p.keyboard.press('Escape');
-await p.click('#gear');await W();ok('réglages : champ juste après son texte',await p.evaluate(()=>{const i=el('sro'),s=i.closest('label').querySelector('span');return i.getBoundingClientRect().left-s.getBoundingClientRect().left<330}));await p.click('#dok');
+await p.click('#gear');await p.click('[data-sec=scale]');await W();ok('réglages : champ sur la ligne de son texte',await p.evaluate(()=>{const i=el('sro').getBoundingClientRect(),s=el('sro').closest('.srow'),t=s.querySelector('label').getBoundingClientRect(),r=s.getBoundingClientRect();return i.left>t.right&&i.top<t.bottom&&i.bottom>t.top&&Math.abs(i.right-r.right)<2&&r.width<=760}));await p.click('#scancel');
 await p.evaluate(()=>{localStorage.setItem('qc-relay','https://relais.test');cur=U.US02Y;tf=3600;load(true)});await W(1500);
 ok('taux journalier en 1 h : message + bouton, pas de fausses bougies',await p.evaluate(()=>el('wrap').classList.contains('nodata')&&/une fois par jour/.test(el('ovl').textContent)));
 await p.click('#ovl button');await W(1500);ok('bouton « Afficher en 1 jour »',await p.evaluate(()=>tf===86400&&!el('wrap').classList.contains('nodata')&&cur.real));
@@ -68,5 +68,30 @@ await p.setViewportSize({width:390,height:800});await W(500);ok('téléphone : m
 await p.setViewportSize({width:1300,height:800});await W(300);
 ok('ligne « + Ajouter un symbole » sous la liste',await p.isVisible('#addrow'));
 ok('sections des listes gardées après rechargement',await p.evaluate(()=>LISTS.find(l=>l.id==='idx').items.filter(n=>n[0]==='§').length===4));
+// toutes les fenêtres : un seul modèle de commande, aucune case « OK », une seule fenêtre à la fois
+const WIN={ma:'indDlg("ma")',ema:'indDlg("ema")',vwap:'indDlg("vwap")',vol:'indDlg("vol")',rsi:'indDlg("rsi")',st:'indDlg("st")',ichi:'indDlg("ichi")',nday:'indDlg("nday")',vis:'visDlg("RSI",IND.rsi,()=>{})',arbre:'objTree()',credits:'creditsInfo()',accueil:'welcome()'};
+for(const [w,h,phone] of [[1360,800],[390,844,1]]){await p.setViewportSize({width:w,height:h});await W(300);
+  for(const lg of ['fr','en']){await p.evaluate(l=>{if(L!==l)el('lang').click()},lg);const bad=[];
+    for(const [n,f] of Object.entries(WIN)){await p.evaluate(f);await W(60);
+      const r=await p.evaluate(()=>{const v=q=>getComputedStyle(document.querySelector(q)).display!=='none',df=el('df'),all=[...document.querySelectorAll('button')].filter(b=>/^ok$/i.test(b.textContent.trim())),
+        ck=[...document.querySelectorAll('input[type=checkbox]')],o=[];
+        if(all.length)o.push('bouton OK');if(!ck.every(i=>i.classList.contains('tg')&&i.labels.length&&i.labels[0].textContent.trim()))o.push('case');
+        if(!v('#dlg')||v('#menu')||v('#fly')||v('#settings')||!document.querySelector('.app').inert)o.push('deux fenêtres');
+        if(df.scrollWidth>df.clientWidth+1)o.push('déborde '+(df.scrollWidth-df.clientWidth));const box=document.querySelector('#dlg .box').getBoundingClientRect();if(box.top<0||box.bottom>innerHeight||box.right>innerWidth)o.push('hors écran');
+        const txt=el('dlg').innerText+[...el('dlg').querySelectorAll('[title],[aria-label],[placeholder]')].map(e=>[e.title,e.getAttribute('aria-label'),e.getAttribute('placeholder')].join(' ')).join(' ');
+        const s=txt.match(/[·…—–✕×✓▾▴▼▲⋯→←]/);if(s)o.push('signe '+s[0]);
+        const fs=[...el('dlg').querySelectorAll('*')].filter(e=>[...e.childNodes].some(c=>c.nodeType===3&&c.textContent.trim())).map(e=>getComputedStyle(e).fontSize).filter(x=>!['12px','14px','16px','26px'].includes(x));if(fs.length)o.push('taille '+fs[0]);
+        if(![...el('dlg').querySelectorAll('.fl button:not(.tb button), .act button')].filter(b=>!b.closest('.tb')).every(b=>b.classList.contains('sbtn')))o.push('bouton différent');
+        if(el('dok').textContent===''||el('dx').getAttribute('aria-label')!==t_().shut)o.push('libellé');return o});
+      if(r.length)bad.push(n+': '+r.join(','));await p.click('#dok');await W(40)}
+    ok('fenêtres '+(phone?'téléphone':'ordinateur')+' '+lg,!bad.length,bad.join(' ; '))}}
+await p.evaluate(()=>{if(L!=='fr')el('lang').click()});await p.setViewportSize({width:1300,height:800});await W(300);
+await p.evaluate(()=>indDlg('rsi'));ok('boutons nommés : Fermer, Rétablir les valeurs par défaut',(await p.textContent('#dok'))==='Fermer'&&(await p.textContent('#dreset'))==='Rétablir les valeurs par défaut');
+const i0=await p.evaluate(()=>[tool,SC.inv,ALS.length]);for(const k of ['Alt+t','Alt+i','Alt+a','Control+k','KeyA','/'])await p.keyboard.press(k);await W();
+ok('raccourcis du graphique sans effet derrière une fenêtre',await p.evaluate(a=>tool===a[0]&&SC.inv===a[1]&&ALS.length===a[2]&&getComputedStyle(el('menu')).display==='none',i0));
+const rv=await p.isChecked('#rov');await p.focus('#rov');await p.keyboard.press('Space');await W();ok('interrupteur au clavier, appliqué tout de suite',(await IN()).rsi.over===!rv);
+await p.click('label[for=rov]');await W();ok('interrupteur par son libellé',(await IN()).rsi.over===rv);
+await p.keyboard.press('Escape');await W();ok('Échap ferme la fenêtre, la page répond de nouveau',!(await p.isVisible('#dlg'))&&await p.evaluate(()=>!document.querySelector('.app').inert));
+await p.click('#gear');await p.evaluate(()=>creditsInfo());await W();ok('une fenêtre ferme les réglages',await p.isVisible('#dlg')&&!(await p.isVisible('#settings')));await p.click('#ciset');await W();ok('et les réglages ferment la fenêtre',!(await p.isVisible('#dlg'))&&await p.isVisible('#settings'));await p.click('#scancel');
 ok('aucune erreur',!p.errs.length,p.errs.join('|'));
 await b.close();R.forEach(r=>console.log(r.join(' | ')));console.log('TOTAL',R.filter(r=>r[0]==='PASS').length,'/',R.length)})();

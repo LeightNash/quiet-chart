@@ -71,7 +71,7 @@ const TD={
   PROF:{rt:[1,5],act:[1,15],bal:[5,15],eco:[15,30]},
   // Crédits par heure pour un réglage et n symboles suivis (marché ouvert, page visible)
   perH(c,l,n){return 60/c+n*60/l},
-  plan(){const r=TD.rf();if(r.mode==='man')return {c:r.c,l:r.l,auto:false,p:'man'};if(TD.PROF[r.mode])return {c:TD.PROF[r.mode][0],l:TD.PROF[r.mode][1],auto:false,p:r.mode};
+  plan(r=TD.rf()){if(r.mode==='man')return {c:r.c,l:r.l,auto:false,p:'man'};if(TD.PROF[r.mode])return {c:TD.PROF[r.mode][0],l:TD.PROF[r.mode][1],auto:false,p:r.mode};
     const n=TD.tracked().filter(TD.isOpen).length,ph=TD.perHour();if(!n&&TD.tracked().length)return {c:15,l:30,auto:true,p:'pause'};
     const p=['rt','act','bal','eco'].find(k=>TD.perH(...TD.PROF[k],n)<=ph);const [c,l]=p?TD.PROF[p]:[30,60];return {c,l,auto:true,p:p||'min'}},
   // Nombre de symboles possible pour un réglage, page ouverte 8 h par jour

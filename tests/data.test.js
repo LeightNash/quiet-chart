@@ -13,6 +13,10 @@ let p=await open();
 ok('titre Quiet Chart',(await p.title())==='Quiet Chart');
 ok('logo dans l’en-tête',await p.isVisible('header .brand img'));
 ok('pastille « En direct · Binance »',/Binance/.test(await p.textContent('#stat'))&&/direct/i.test(await p.textContent('#stat')),await p.textContent('#stat'));
+ok('flux Binance reçu : point « en direct » visible',await p.isVisible('#pdot'));
+await p.evaluate(()=>{feedOff();cur.liveAt=Date.now()-40000;status()});
+ok('flux arrêté : plus de point, la pastille dit « Connexion à Binance »',!(await p.isVisible('#pdot'))&&(await p.textContent('#stat'))==='Connexion à Binance',await p.textContent('#stat'));
+await p.evaluate(()=>load(true));await p.waitForTimeout(1500);
 const st=await p.evaluate(()=>({real:cur.real,n:data.length,last:data[data.length-1].close}));
 ok('historique réel chargé',st.real&&st.n>=400,JSON.stringify(st));
 ok('mise à jour en direct appliquée',Math.abs(st.last-52345.67)<0.01,st.last);
@@ -22,6 +26,7 @@ const ag=await p.evaluate(()=>({real:cur.real,ok:data.every((x,i)=>i===0||x.time
 ok('unité perso 45 min regroupée',ag.real&&ag.ok,JSON.stringify(ag));
 await p.evaluate(()=>{const s=Object.values(U).find(x=>!DATA.src(x.n));cur=s;load(true)});await p.waitForTimeout(500);
 ok('actif sans source : données fictives',/fictif/i.test(await p.textContent('#stat')));
+ok('cours fictifs : pas de point',!(await p.isVisible('#pdot')));
 // historique crypto : Binance remonte à 2017 ; avant, Yahoo via le relais
 await p.evaluate(()=>{cur=U.BTCUSD;tf=86400;load(true)});await p.waitForTimeout(1500);
 let f=await p.evaluate(()=>({n:data.length,first:new Date(data[0].time*1000).toISOString().slice(0,10),uniq:data.every((x,i)=>!i||x.time>data[i-1].time)}));
@@ -39,6 +44,7 @@ ok('aucune erreur',!p.errs.length,p.errs.join('|'));
 await p.close();
 p=await open({fail:true});
 ok('réseau coupé : repli fictif',/injoignable/.test(await p.textContent('#stat'))&&(await p.evaluate(()=>data.length>100)),await p.textContent('#stat'));
+ok('panne : pas de point',!(await p.isVisible('#pdot')));
 ok('aucune erreur (hors ligne)',!p.errs.length,p.errs.join('|'));
 // ---- Twelve Data (actions US, ETF, forex) ----
 const td=async(key,sym='AAPL',tfv='86400')=>{const cnt={n:0};const q=await b.newPage({viewport:{width:1300,height:800}});q.errs=[];q.on('pageerror',e=>q.errs.push(e.message));await mock(q,{counter:cnt});
@@ -50,6 +56,7 @@ ok('sans clé : aucun appel Twelve Data',q.cnt.n===0,q.cnt.n);await q.close();
 q=await td('demo-key');
 ok('avec clé : « Réel · Twelve Data »',/Twelve Data/.test(await q.textContent('#stat'))&&/Réel/.test(await q.textContent('#stat')),await q.textContent('#stat'));
 const s2=await q.evaluate(()=>({real:cur.real,n:data.length,last:data[data.length-1].close,live:U.MSFT.live,p:U.MSFT.p}));
+ok('Twelve Data (interrogé toutes les minutes) : pas de point',!(await q.isVisible('#pdot')));
 ok('historique Twelve Data chargé',s2.real&&s2.n>=400&&Math.abs(s2.last-234.56)<.01,JSON.stringify(s2));
 ok('prix de liste Twelve Data',Math.abs(s2.live-240)<.01&&Math.abs(s2.p-230)<.01,JSON.stringify(s2));
 ok('limite 8 crédits/minute jamais dépassée',!q.cnt.over&&q.cnt.n<=8,JSON.stringify(q.cnt));
@@ -61,10 +68,11 @@ ok('jamais « limite par minute »',!q.cnt.over,JSON.stringify(q.cnt));
 ok('aucune erreur (Twelve Data)',!q.errs.length,q.errs.join('|'));await q.close();
 // actualisation auto / manuelle et fenêtre d'explication
 q=await td('demo-key');
-const pl=await q.evaluate(()=>{const r={};r.auto=TD.plan();
+const pl=await q.evaluate(()=>{const r={},ouvert=TD.isOpen;TD.isOpen=()=>true; // marché ouvert simulé, pour que le test passe aussi le week-end
+  r.auto=TD.plan();
   localStorage.setItem('qc-tdday',JSON.stringify({d:new Date().toISOString().slice(0,10),n:780}));r.low=TD.plan();
   localStorage.setItem('qc-tdday',JSON.stringify({d:new Date().toISOString().slice(0,10),n:0}));
-  TD.setRf({mode:'man',c:15,l:30});r.man=TD.plan();TD.setRf({mode:'auto'});r.max=[TD.maxSyms(1,15),TD.maxSyms(5,15),TD.maxSyms(5,30)];r.tr=TD.tracked().length;return r});
+  TD.setRf({mode:'man',c:15,l:30});r.man=TD.plan();TD.setRf({mode:'auto'});r.max=[TD.maxSyms(1,15),TD.maxSyms(5,15),TD.maxSyms(5,30)];r.tr=TD.tracked().length;TD.isOpen=ouvert;return r});
 ok('auto : un réglage choisi',pl.auto.auto&&pl.auto.c>=1&&pl.auto.l>=5,JSON.stringify(pl.auto));
 ok('auto : ralentit quand les crédits baissent',pl.low.c>=pl.auto.c&&pl.low.l>=pl.auto.l&&(pl.low.c+pl.low.l)>(pl.auto.c+pl.auto.l)||pl.auto.c===30,JSON.stringify(pl));
 ok('manuel : respecté',pl.man.c===15&&pl.man.l===30&&!pl.man.auto,JSON.stringify(pl.man));
@@ -77,13 +85,15 @@ ok('fenêtre : les 4 profils avec crédits/heure',await q.evaluate(()=>['Économ
 ok('fenêtre : pas de bouton Réinitialiser',!(await q.isVisible('#dreset')));
 await q.click('#ciset');await q.waitForTimeout(400);
 ok('lien vers les réglages des données',await q.isVisible('#stdk')&&await q.isVisible('#srfm'));
-ok('réglages : estimation affichée, choix détaillés cachés en auto',await q.evaluate(()=>el('srfl').closest('label').style.display==='none'&&/crédits par heure/.test(el('rfest').textContent)),await q.textContent('#rfest'));
+ok('réglages : estimation affichée, choix détaillés cachés en auto',await q.evaluate(()=>el('srfl').closest('.srow').style.display==='none'&&/crédits par heure/.test(el('rfest').textContent)),await q.textContent('#rfest'));
 await q.selectOption('#srfm','eco');await q.waitForTimeout(100);
+ok('choix pas enregistré avant le bouton',await q.evaluate(()=>TD.rf().mode==='auto'));await q.click('#ssave');await q.waitForTimeout(100);
 ok('profil Économe choisi',await q.evaluate(()=>TD.rf().mode==='eco'&&TD.plan().c===15&&TD.plan().l===30));
-await q.selectOption('#srfm','man');await q.waitForTimeout(100);await q.selectOption('#srfc','30');await q.waitForTimeout(100);
-ok('passage en personnalisé enregistré',await q.evaluate(()=>{const r=TD.rf();return r.mode==='man'&&r.c===30&&el('srfc').closest('label').style.display===''}),JSON.stringify(await q.evaluate(()=>TD.rf())));
+await q.click('#gear');await q.click('[data-sec=data]');await q.selectOption('#srfm','man');await q.waitForTimeout(100);await q.selectOption('#srfc','30');await q.waitForTimeout(100);
+const manVis=await q.evaluate(()=>el('srfc').closest('.srow').style.display==='');await q.click('#ssave');await q.waitForTimeout(100);
+ok('passage en personnalisé enregistré',await q.evaluate(()=>{const r=TD.rf();return r.mode==='man'&&r.c===30})&&manVis,JSON.stringify(await q.evaluate(()=>TD.rf())));
 ok('réglage d’actualisation inclus dans l’export',await q.evaluate(()=>/"rf"/.test(cfgDump())));
-await q.click('#dx');await q.click('#lang');await q.waitForTimeout(200);await q.click('#pill');await q.waitForTimeout(200);
+await q.click('#lang');await q.waitForTimeout(200);await q.click('#pill');await q.waitForTimeout(200);
 ok('fenêtre en anglais',/credits/i.test(await q.textContent('#dt')),await q.textContent('#dt'));
 ok('aucune erreur (crédits)',!q.errs.length,q.errs.join('|'));await q.close();
 // limite par minute dépassée (autre onglet avec la même clé) : message clair puis nouvel essai
@@ -92,9 +102,11 @@ const lim=await q.evaluate(async()=>{const old=window.fetch;window.fetch=(u,...a
   TD.cache={};cur=U.NVDA;load(true);await new Promise(r=>setTimeout(r,800));window.fetch=old;return {st:el('stat').textContent,pause:TD.pause>Date.now()}});
 ok('limite par minute : message et pause',/limite par minute/.test(lim.st)&&lim.pause,JSON.stringify(lim));await q.close();
 q=await td('bad');
-ok('clé refusée signalée',/clé refusée/.test(await q.textContent('#stat')),await q.textContent('#stat'));await q.close();
+ok('clé refusée signalée',/clé refusée/.test(await q.textContent('#stat')),await q.textContent('#stat'));
+await q.click('#ovl button');ok('message d’erreur de clé : mène à la clé dans Données',await q.evaluate(()=>document.activeElement.id==='stdk'&&!el('stdk').closest('.spanel').hidden));await q.close();
 q=await td('demo-key','US02Y');
 ok('taux 2 ans sans relais : « relais non installé »',/relais non installé/.test(await q.textContent('#stat'))&&q.cnt.n<=7,await q.textContent('#stat'));await q.close();
-q=await td(null);await q.click('#gear');await q.waitForTimeout(300);await q.fill('#stdk','demo-key');await q.press('#stdk','Enter');await q.dispatchEvent('#stdk','change');await q.waitForTimeout(1500);
+q=await td(null);await q.click('#gear');await q.click('[data-sec=data]');await q.waitForTimeout(300);await q.fill('#stdk','demo-key');await q.waitForTimeout(200);
+ok('clé tapée : pas enregistrée avant le bouton',await q.evaluate(()=>!localStorage.getItem('qc-tdkey')));await q.click('#ssave');await q.waitForTimeout(1500);
 ok('clé saisie dans les réglages',await q.evaluate(()=>localStorage.getItem('qc-tdkey')==='demo-key'&&cur.real),await q.textContent('#stat'));await q.close();
 await b.close();R.forEach(r=>console.log(r.join(' | ')));console.log('TOTAL',R.filter(r=>r[0]==='PASS').length,'/',R.length)})();

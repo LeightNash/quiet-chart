@@ -25,7 +25,7 @@ Tu aides un utilisateur, souvent **non développeur**, à modifier « Quiet Char
 
 | Fichier | Rôle |
 |---|---|
-| `index.html` | Structure de la page (en-tête, barre d'outils, zone des graphes, panneau de droite, boîte de dialogue). Charge les scripts dans l'ordre. |
+| `index.html` | Structure de la page (en-tête, barre d'outils, zone des graphes, panneau de droite, écran des réglages `#settings`, boîte de dialogue). Charge les scripts dans l'ordre. |
 | `css/style.css` | Tous les styles. Thème en haut : variables `--bg`, `--ink`, `--line`, `--acc`… Mode clair via `:root[data-mode=light]`. Mobile : `@media (max-width:820px)`. |
 | `fonts/` | Police Inter (un fichier par alphabet) et sa licence `OFL.txt`, à garder avec elle. Déclarée en haut de `css/style.css`. Ne pas la recharger depuis Google Fonts : Google verrait l'adresse IP des visiteurs. |
 | `js/i18n.js` | `T.fr` et `T.en` : tous les textes. |
@@ -51,7 +51,8 @@ Cherche ces titres de section (commentaires `/* … */`) :
 | Alertes | `addAlert()`, `checkAlerts()`, `toast()`, sons `SND` |
 | Panneau de droite | Listes de suivi (sections = éléments commençant par `§`, tri mémorisé par liste dans `l.sort`, sections repliées dans `l.closed`), `rowMenu()`/`secMenu()` (clic droit), bouton + = `symSearch()` et onglet Alertes. Pas d'onglet IA : il a été retiré à la demande de l'auteur, ne pas le remettre sans qu'il le demande. Largeur réglable (`#split`, `gm2-sw`) |
 | Barres et menus | Barre de gauche `tools()` (ordre `TORD`), menus déroulants, `bar()` (en-tête) |
-| Boîte de dialogue générique | `openDlg()`, réglages des indicateurs `indDlg()`, réglages généraux (bouton `#gear`) |
+| Boîte de dialogue générique | `openDlg()`, réglages des indicateurs `indDlg()`. Une seule fenêtre à la fois (page derrière `inert`). Mêmes lignes et commandes que les réglages (`sRow`, `sSw`, `sBtn`, classe `sbtn`). Les changements s’appliquent tout de suite : le bouton du bas dit « Fermer » |
+| Réglages (écran à la place du graphique) | `openSettings(rubrique, champ)`, `drawSettings()`, `saveSettings()`, `closeSettings()` ; rubriques `SECS`. Rien n’est écrit avant « Enregistrer les réglages » (les raccourcis passent par le brouillon `KB`). Tester le relais, écouter le son, choisir le dossier, sauvegarder, exporter et importer agissent tout de suite. Le graphique reste dessous, masqué (`body.cfg`). |
 | Sauvegarde | `cfgDump(withKeys)` (export ; `withKeys` ajoute `secrets`), `importText()` (import config ou liste TradingView), profils d'affichage `PRF` (`qc-prof`) |
 | Notifications, fuseau horaire | `notifyBg()`, `dtf()`, `locOpts()`, `tickFmt()`, `clock()` |
 | Graphes multiples | `LAY` (1, 2, 2h, 4), `SUBS`, `loadSub()`, `swapSub()`, `setLay()`, bouton `#layb` en haut |
@@ -83,7 +84,7 @@ Cherche ces titres de section (commentaires `/* … */`) :
 4. Textes dans `i18n.js`.
 
 ### Ajouter un réglage
-`DEFP` (valeur par défaut) > HTML dans le gestionnaire du bouton `#gear` > lecture dans la fonction d'application (`P={…}`) > effet dans `skin()` > textes dans `i18n.js`.
+`DEFP` (valeur par défaut) > ligne dans la bonne rubrique de `drawSettings()` (`sRow`, ou `sSw` pour un interrupteur) > lecture dans `saveSettings()` (listes `CHKS` et `NUMS` pour une case ou un nombre) > effet dans `skin()` > textes dans `i18n.js`. Ne rien écrire au changement du champ : seulement à l’enregistrement. Interrupteur : `<input type="checkbox" class="tg">` avec un libellé lié.
 
 ### Historique (annuler / rétablir)
 `snap()` après chaque modification **terminée** de dessins ou d'alertes. `undo()` / `redo()` restaurent `D` et `ALS`. L'historique repart à zéro quand on change d'actif.

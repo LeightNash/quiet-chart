@@ -29,16 +29,17 @@
   <button class="hb hx" id="undo" data-h="undo" draggable="true"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
   <button class="hb hx" id="redo" data-h="redo" draggable="true"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
   <div class="grow" data-h="grow"></div>
-  <span class="pill hx" data-h="pill" draggable="true" id="pill" role="button" tabindex="0"><i id="pdot"></i><span id="stat"></span><svg class="qi" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4M8 4.8v.1"/></svg></span>
+  <span class="pill hx" data-h="pill" draggable="true" id="pill" role="button" tabindex="0"><i id="pdot" style="display:none"></i><span id="stat"></span><svg class="qi" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4M8 4.8v.1"/></svg></span>
   <button class="hb hx" id="instb" data-h="instb" draggable="true" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-t="installs">Installer</span></button>
   <button class="hb hx prof" id="prof" data-h="prof" draggable="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 7.5l9 4.5 9-4.5L12 3zM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span id="profn"></span></button>
   <button class="hb hx" id="gear" data-h="gear" draggable="true"><svg viewBox="0 0 24 24"><path d="M12.2 2h-.4a2 2 0 00-2 2v.2a2 2 0 01-1 1.7l-.4.3a2 2 0 01-2 0l-.2-.1a2 2 0 00-2.7.7l-.2.4a2 2 0 00.7 2.7l.2.1a2 2 0 011 1.7v.5a2 2 0 01-1 1.7l-.2.1a2 2 0 00-.7 2.7l.2.4a2 2 0 002.7.7l.2-.1a2 2 0 012 0l.4.3a2 2 0 011 1.7v.2a2 2 0 002 2h.4a2 2 0 002-2v-.2a2 2 0 011-1.7l.4-.3a2 2 0 012 0l.2.1a2 2 0 002.7-.7l.2-.4a2 2 0 00-.7-2.7l-.2-.1a2 2 0 01-1-1.7v-.5a2 2 0 011-1.7l.2-.1a2 2 0 00.7-2.7l-.2-.4a2 2 0 00-2.7-.7l-.2.1a2 2 0 01-2 0l-.4-.3a2 2 0 01-1-1.7V4a2 2 0 00-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <button class="hb hx" id="mode" data-h="mode" draggable="true"></button>
   <button class="hb hx" id="lang" data-h="lang" draggable="true">EN</button>
-  <button class="hb hmore" id="hmore" data-h="more" aria-label="Menu">⋯</button>
+  <button class="hb hmore" id="hmore" data-h="more" aria-label="Menu"></button>
 </header>
 <div class="menu" id="menu"></div>
 <div class="fly" id="fly"></div>
+<section id="settings"></section>
 
 <nav id="tools"></nav>
 
@@ -67,7 +68,7 @@
     <div class="big" id="dprice"></div>
     <div id="dchg"></div>
     <div class="src" id="dcd" style="color:var(--ink);font-variant-numeric:tabular-nums"></div>
-    <div class="src" id="dsrc"></div>
+    <div class="src mob" id="pst"></div>
   </div>
 </aside>
 
@@ -82,9 +83,9 @@
 </div>
 
 <div class="dlg" id="dlg"><div class="box">
-  <h2><span id="dt"></span><button id="dx" aria-label="Fermer">✕</button></h2>
+  <h2><span id="dt"></span><button id="dx"></button></h2>
   <div class="fl" id="df"></div>
-  <div class="act"><button id="dreset"></button><button class="pri" id="dok">OK</button></div>
+  <div class="act"><button class="sbtn" type="button" id="dreset"></button><button class="sbtn pri" type="button" id="dok"></button></div>
 </div></div>
 
 <script src="https://unpkg.com/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js"></script>

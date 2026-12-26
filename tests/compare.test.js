@@ -30,6 +30,6 @@ await p.click('#tf [data-s="86400"]');await p.waitForTimeout(300);ok('unité en 
 await p.click('#mhs');await p.waitForTimeout(100);await p.keyboard.type('apple');await p.keyboard.press('Enter');await p.waitForTimeout(300);ok('symbole via bandeau',(await p.textContent('#hsymt'))==='AAPL');
 await p.screenshot({path:SHOTS+'strip.png'});
 await p.click('#gear');await p.waitForTimeout(200);
-const of=await p.$$eval('#df label span,#df .inp,#df select',e=>e.filter(x=>x.scrollWidth>x.clientWidth+1).map(x=>x.id||x.textContent.slice(0,25)));ok('réglages sans débordement',of.length===0,JSON.stringify(of));
+const of=[];for(const k of ['disp','scale','data','alerts','bk','keys']){await p.click(`[data-sec=${k}]`);of.push(...await p.$$eval('#settings .stx,#settings .inp,#settings select,#settings button',e=>e.filter(x=>x.offsetParent&&x.scrollWidth>x.clientWidth+1).map(x=>x.id||x.textContent.slice(0,25))))}await p.click('[data-sec=disp]');ok('réglages sans débordement',of.length===0,JSON.stringify(of));
 await p.screenshot({path:SHOTS+'settings.png'});
 ok('sans erreur',errs.length===0,errs.join('|'));console.log(R.map(r=>r.join(' | ')).join('\n'));await b.close()})();

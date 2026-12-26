@@ -22,18 +22,18 @@ await p.click('#prof');await p.click('#menu [data-go="Crypto"]');await p.waitFor
 ok('retour sur « Crypto » : BTCUSD en 1 h conservés',(await p.textContent('#hsymt'))==='BTCUSD'&&await p.evaluate(()=>tf===3600));
 await p.click('#prof');await p.click('#menu [data-ren]');await p.fill('#pnm','Crypto 1h');await p.press('#pnm','Enter');await p.waitForTimeout(150);
 ok('renommer',(await p.textContent('#profn'))==='Crypto 1h');
-const [dl]=await Promise.all([p.waitForEvent('download'),(async()=>{await p.click('#gear');await p.click('#bdl')})()]);const cfg=JSON.parse(fs.readFileSync(await dl.path(),'utf8'));
-ok('export : profils inclus',cfg.profiles&&cfg.profiles.cur==='Crypto 1h'&&cfg.profiles.all.Principal);await p.click('#dok');
+const [dl]=await Promise.all([p.waitForEvent('download'),(async()=>{await p.click('#gear');await p.click('[data-sec=bk]');await p.click('#bdl')})()]);const cfg=JSON.parse(fs.readFileSync(await dl.path(),'utf8'));
+ok('export : profils inclus',cfg.profiles&&cfg.profiles.cur==='Crypto 1h'&&cfg.profiles.all.Principal);await p.click('#scancel');
 await p.click('#prof');await p.click('#menu [data-del="Principal"]');await p.waitForTimeout(150);ok('supprimer un autre profil',!(await p.evaluate(()=>PRF.get().all.Principal))&&(await p.textContent('#profn'))==='');
 ok('le profil actif ne peut pas être supprimé',!(await p.$('#menu [data-del="Crypto 1h"]')));
 await p.evaluate(()=>{localStorage.setItem('qc-tdkey','cle-test');localStorage.setItem('qc-relay','https://relais.test')});
-const [dl2]=await Promise.all([p.waitForEvent('download'),(async()=>{await p.click('#gear');await p.click('#bdl')})()]);const f2=await dl2.path(),c2=JSON.parse(fs.readFileSync(f2,'utf8'));
+const [dl2]=await Promise.all([p.waitForEvent('download'),(async()=>{await p.click('#gear');await p.click('[data-sec=bk]');await p.click('#bdl')})()]);const f2=await dl2.path(),c2=JSON.parse(fs.readFileSync(f2,'utf8'));
 ok('export : clé et relais inclus (case cochée par défaut)',c2.secrets&&c2.secrets.tdkey==='cle-test'&&c2.secrets.relay==='https://relais.test');
 await p.evaluate(()=>{localStorage.removeItem('qc-tdkey');localStorage.removeItem('qc-relay')});
 await p.setInputFiles('#bin',f2);await p.waitForLoadState('load');await p.waitForTimeout(1500);
 ok('import : clé et relais restaurés',await p.evaluate(()=>localStorage.getItem('qc-tdkey')==='cle-test'&&localStorage.getItem('qc-relay')==='https://relais.test'));
-await p.click('#gear');await p.uncheck('#bsec');const [dl3]=await Promise.all([p.waitForEvent('download'),p.click('#bdl')]);
-ok('case décochée : ni clé ni relais dans le fichier',!JSON.parse(fs.readFileSync(await dl3.path(),'utf8')).secrets);await p.click('#dok');
+await p.click('#gear');await p.click('[data-sec=bk]');await p.uncheck('#bsec');const [dl3]=await Promise.all([p.waitForEvent('download'),p.click('#bdl')]);
+ok('case décochée : ni clé ni relais dans le fichier',!JSON.parse(fs.readFileSync(await dl3.path(),'utf8')).secrets);await p.click('#scancel');
 // sauvegarde automatique : dossier simulé (le vrai sélecteur de dossier ne s'automatise pas)
 await p.evaluate(()=>{window.__w=[];window.__perm='granted';const fake={name:'Sauvegardes',queryPermission:async()=>__perm,requestPermission:async()=>{__perm='granted';return 'granted'},getFileHandle:async(n)=>({createWritable:async()=>({write:async t=>__w.push([n,t]),close:async()=>{}})})};
   window.showDirectoryPicker=async()=>fake;ABK.handle=async h=>h===undefined?fake:h;localStorage.setItem('qc-tdkey','cle-test');store.set('bsec',true);ABK.set({on:true,last:Date.now()-8*86400000,dir:'Sauvegardes',asked:0})});
@@ -43,7 +43,7 @@ await p.evaluate(()=>ABK.run(false));ok('pas de nouvelle sauvegarde avant 7 jour
 await p.evaluate(()=>{__perm='prompt';ABK.set({last:0,asked:0})});await p.evaluate(()=>ABK.run(false));await p.waitForTimeout(200);
 ok('autorisation à renouveler : rappel avec un bouton',await p.isVisible('.toast .pri'));await p.click('.toast .pri');await p.waitForTimeout(300);
 ok('un clic sur le rappel sauvegarde',await p.evaluate(()=>__w.length===2));
-await p.click('#gear');ok('réglages : sauvegarde auto, dossier et date affichés',/Sauvegardes/.test(await p.textContent('#abst'))&&await p.isChecked('#abon'));await p.click('#dok');
+await p.click('#gear');await p.click('[data-sec=bk]');ok('réglages : sauvegarde auto, dossier et date affichés',/Sauvegardes/.test(await p.textContent('#abst'))&&await p.isChecked('#abon')&&/\d{4}/.test(await p.textContent('#ablast')));await p.click('#scancel');
 await p.evaluate(()=>{delete window.showDirectoryPicker;ABK.set({last:0})});const [dl4]=await Promise.all([p.waitForEvent('download'),p.evaluate(()=>ABK.run(false))]);
 ok('sans dossier possible (autre navigateur) : fichier daté téléchargé',/quiet-chart-sauvegarde-\d{4}-\d\d-\d\d\.json/.test(dl4.suggestedFilename()));
 ok('aucune erreur',!p.errs.length,p.errs.join('|'));

@@ -18,7 +18,7 @@ Sinon, à la main :
 2. LE BRANCHER
 
 1. Copiez l'adresse affichée par Cloudflare (elle finit par .workers.dev).
-2. Dans Quiet Chart : roue dentée > Données réelles > Relais (CAC 40, indices, taux) : collez, puis Tester.
+2. Dans Quiet Chart : réglages > Données > Relais : collez, puis « Tester le relais » et « Enregistrer les réglages ».
 
 « Relais trouvé » : c'est prêt.
 L'adresse est gardée dans votre sauvegarde (roue dentée > Sauvegarde > Exporter), sauf si vous décochez la case.
@@ -40,5 +40,5 @@ EN CAS DE SOUCI
 ENGLISH
 
 Free Cloudflare account > Workers > Create > Hello World > Deploy > Edit code > paste relais/relais.js > Deploy.
-Copy the .workers.dev address into Quiet Chart: gear icon > Real data > Relay > Test.
+Copy the .workers.dev address into Quiet Chart: settings > Data > Relay, then "Test the relay" and "Save settings".
 The address is saved in your backup file unless you untick the box.
