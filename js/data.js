@@ -30,7 +30,7 @@ function aggregate(bars,sec){const o=[];bars.forEach(x=>{const t=bucket(x.time,s
 // Fusionne une mise à jour en direct dans un tableau de bougies
 function mergeBar(arr,k,sec){const t=bucket(k.time,sec),l=arr[arr.length-1];
   if(!l||t>l.time)arr.push({time:t,open:k.open,high:k.high,low:k.low,close:k.close,vol:k.vol});
-  else if(t===l.time){l.high=Math.max(l.high,k.high);l.low=Math.min(l.low,k.low);l.close=k.close;l.vol=k.time===t?k.vol:Math.max(l.vol,k.vol)}}
+  else if(t===l.time){l.high=Math.max(l.high,k.high);l.low=Math.min(l.low,k.low);l.close=k.close;l.vol=Math.max(l.vol,k.vol)}}  // jamais moins : la 1re bougie d'une période regroupée ne vaut pas le total
 
 /* ---------- Twelve Data ---------- */
 const TD={
@@ -78,13 +78,14 @@ const TD={
   maxSyms(c,l){return Math.max(0,Math.floor((TD.perDay/8-60/c)*l/60))},
   async history(n,sec,prio){const s=TD.sym(n),b=TD.base(sec);if(!s||!b||!TD.key())return null;const k=n+'|'+sec,c=TD.cache[k];
     if(c&&Date.now()-c.at<Math.max(90000,TD.plan().c*60000))return c.bars.map(x=>({...x}));
-    const x=await TD.call({ep:'time_series',symbol:s,interval:TD.iv[b],outputsize:Math.min(5000,Math.ceil(500*sec/b)),order:'asc',timezone:'UTC'},prio);
+    const x=await TD.call({ep:'time_series',symbol:s,interval:TD.iv[b],outputsize:5000 /* le maximum : 1 crédit par symbole quelle que soit la quantité */,order:'asc',timezone:'UTC'},prio);
     let bars=TD.bars(x);if(b!==sec)bars=aggregate(bars,sec);TD.cache[k]={at:Date.now(),bars:bars.map(x=>({...x}))};return bars},
   // marché fermé le week-end (actions US et forex) : inutile de dépenser des requêtes
   closed(){const d=new Date(),w=d.getUTCDay(),h=d.getUTCHours();return w===6||(w===0&&h<21)||(w===5&&h>=22)},
-  live(n,sec,cb){const s=TD.sym(n),b=TD.base(sec);if(!s||!b||!TD.key())return()=>{};let dead=false,id;
+  live(n,sec,cb){const s=TD.sym(n),b=TD.base(sec);if(!s||!b||!TD.key())return()=>{};let dead=false,id,seen=(TD.cache[n+'|'+sec]||{}).at||Date.now();  // date des dernières bougies reçues
     const go=()=>{if(dead)return;const c=TD.plan().c;id=setTimeout(go,c*60000);if(document.hidden||!TD.isOpen(n))return;
-      TD.call({ep:'time_series',symbol:s,interval:TD.iv[b],outputsize:Math.min(50,Math.ceil(c*60/b)+1),order:'asc',timezone:'UTC'},0).then(x=>{if(!dead)TD.bars(x).forEach(cb)}).catch(()=>{})};
+      const at=Date.now(),size=Math.min(5000,Math.max(Math.ceil(c*60/b)+1,Math.ceil((at-seen)/1000/b)+2));
+      TD.call({ep:'time_series',symbol:s,interval:TD.iv[b],outputsize:size,order:'asc',timezone:'UTC'},0).then(x=>{if(!dead){seen=at;TD.bars(x).forEach(cb)}}).catch(()=>{})};
     id=setTimeout(go,TD.plan().c*60000);const un=onShow(()=>{clearTimeout(id);go()});return()=>{dead=true;clearTimeout(id);un()}},
   last:{},
   qGet(){try{return JSON.parse(localStorage.getItem('qc-tdq')||'{}')}catch(e){return {}}},
@@ -110,6 +111,13 @@ function bnWsKlines(symbol,interval,limit,endTime){return new Promise((ok,ko)=>{
   w.onmessage=e=>{try{const j=JSON.parse(e.data);j.status===200&&Array.isArray(j.result)?end(ok,j.result):end(ko,new Error('binance '+j.status))}catch(x){end(ko,x)}};
   w.onerror=()=>end(ko,new Error('ws'));w.onclose=()=>end(ko,new Error('closed'))})}
 
+const bnBars=a=>a.map(k=>({time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4],vol:+k[5]}));
+// Pages de 1000 bougies en remontant depuis « end » (millisecondes, ou rien = maintenant) jusqu'à passer avant « from » (secondes)
+// done : Binance n'a rien de plus ancien
+async function bnPages(symbol,interval,end,from,max){let a=[],done=false;
+  for(let i=0;i<max&&!done;i++){const p=await bnWsKlines(symbol,interval,1000,end);done=p.length<1000;a=p.concat(a);if(!p.length||p[0][0]/1000<=from)break;end=p[0][0]-1}
+  return {bars:bnBars(a),done}}
+
 /* ---------- Yahoo via le relais personnel (CAC 40) ---------- */
 const YH={
   iv:{60:'1m',120:'2m',300:'5m',900:'15m',1800:'30m',3600:'60m',5400:'90m',86400:'1d',604800:'1wk',2592000:'1mo'},
@@ -121,12 +129,9 @@ const YH={
   SESS:{paris:['Europe/Paris',540,1060],ny:['America/New_York',570,960],tokyo:['Asia/Tokyo',540,930],hk:['Asia/Hong_Kong',570,960],sh:['Asia/Shanghai',570,900],in:['Asia/Kolkata',555,930],h24:['UTC',0,1440]},
   sess(n){const s=U[n]||{};if(s.s==='fr'||['CAC40','DAX','FTSE100','EU50'].includes(n))return 'paris';if(n==='NIKKEI')return 'tokyo';if(n==='HSI')return 'hk';if(['SSEC','CSI300'].includes(n))return 'sh';if(['NIFTY','SENSEX'].includes(n))return 'in';if(['DXY','GOLD','OIL','VIX'].includes(n))return 'h24';if((U[n]||{}).s==='fut')return 'cme';return 'ny'},
   base(sec){if(sec===604800)return 86400;if(YH.iv[sec])return sec;return Object.keys(YH.iv).map(Number).filter(k=>k<sec&&k<86400&&sec%k===0).pop()||(sec>86400?86400:null)},
-  // Période à demander pour obtenir environ 500 bougies, dans les limites de Yahoo (1m : 5 j, moins d'1 h : 60 j, 1 h : 2 ans)
-  range(b,sec){const need=500*sec/b,days=b<86400?need*b/(8.5*3600):need*b/86400*1.45;
-    const R=[['5d',5],['1mo',30],['3mo',90],['6mo',180],['1y',365],['2y',730],['5y',1825],['10y',3650],['max',1e9]];
-    if(sec===604800)return '10y';if(b===2592000)return 'max';  // hebdo : 10 ans de journalier regroupés (Yahoo dégrade « max »)
-    let r=(R.find(x=>x[1]>=days)||R[R.length-1])[0];const cap=b===60?'5d':b<3600?'1mo':b<86400?'2y':null;
-    if(cap&&R.findIndex(x=>x[0]===r)>R.findIndex(x=>x[0]===cap))r=cap;return r},
+  // La plus longue période que Yahoo permet (1 min : 5 j ; moins d'1 h et 90 min : 1 mois ; 1 h : 2 ans ; jour : 10 ans)
+  // Hebdo : 10 ans de journalier regroupés (Yahoo dégrade « max » en bougies de 1 ou 3 mois)
+  range(b){return b===2592000?'max':b===60?'5d':b<3600||b===5400?'1mo':b<86400?'2y':'10y'},
   // Séance de Paris : 9h-17h35, lundi-vendredi (jours fériés ignorés)
   isOpen(n){if(YH.sess(n)==='cme')return YH.cme();const [tz,a,b]=YH.SESS[YH.sess(n)];const p=new Intl.DateTimeFormat('en-US',{timeZone:tz,weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date()),g=k=>(p.find(x=>x.type===k)||{}).value;
     if(['Sat','Sun'].includes(g('weekday')))return false;const m=+g('hour')*60+ +g('minute');return m>=a&&m<b},
@@ -145,12 +150,15 @@ const YH={
   cache:{},
   async history(n,sec){const s=YH.sym(n),b=YH.base(sec);if(!s||!b||!YH.url())return null;const k=n+'|'+sec,c=YH.cache[k];
     if(c&&Date.now()-c.at<60000)return c.bars.map(x=>({...x}));
-    let j=await YH.get(`/c?s=${encodeURIComponent(s)}&i=${YH.iv[b]}&r=${YH.range(b,sec)}`);
+    let j=await YH.get(`/c?s=${encodeURIComponent(s)}&i=${YH.iv[b]}&r=${YH.range(b)}`);
     const g=j&&j.chart&&j.chart.result&&j.chart.result[0]&&j.chart.result[0].meta.dataGranularity;if(b>=86400&&g&&g!==YH.iv[b])j=await YH.get(`/c?s=${encodeURIComponent(s)}&i=${YH.iv[b]}&r=10y`);
-    let bars=YH.bars(j,b>=86400);bars=aggregate(bars,sec);  // toujours : Yahoo ajoute une bougie de clôture décalée (17h30 à Paris) et date le mois en cours au jour prèsif(!bars.length)throw new Error('empty');
+    let bars=YH.bars(j,b>=86400);bars=aggregate(bars,sec);  // toujours : Yahoo ajoute une bougie de clôture décalée (17h30 à Paris) et date le mois en cours au jour près
+    if(!bars.length)throw new Error('empty');
     YH.cache[k]={at:Date.now(),bars:bars.map(x=>({...x}))};return bars},
-  live(n,sec,cb){const s=YH.sym(n),b=YH.base(sec);if(!s||!b||!YH.url())return()=>{};let dead=false;
-    const go=()=>{if(dead||document.hidden||!YH.isOpen(n))return;YH.get(`/c?s=${encodeURIComponent(s)}&i=${YH.iv[b]}&r=1d`).then(j=>{if(!dead)YH.bars(j,b>=86400).slice(-3).forEach(cb)}).catch(()=>{})};
+  live(n,sec,cb){const s=YH.sym(n),b=YH.base(sec);if(!s||!b||!YH.url())return()=>{};let dead=false,seen=Date.now();
+    // toutes les bougies reçues sont transmises (les anciennes sont ignorées) : rien ne manque après une page cachée
+    const go=()=>{if(dead||document.hidden||!YH.isOpen(n))return;const at=Date.now(),days=(at-seen)/86400000,r=days<1/288?'1d':days<5||b===60?'5d':'1mo';  // « 1d » = la séance du jour seulement : après plus de 5 min sans réponse, on reprend aussi la veille
+      YH.get(`/c?s=${encodeURIComponent(s)}&i=${YH.iv[b]}&r=${r}`).then(j=>{if(!dead){seen=at;YH.bars(j,b>=86400).forEach(cb)}}).catch(()=>{})};
     const id=setInterval(go,60000),un=onShow(go);return()=>{dead=true;clearInterval(id);un()}},
   // Prix des listes (0 crédit) : par paquets de 40 symboles, toutes les 5 minutes, seulement les marchés ouverts.
   // Au premier passage, tout est chargé une fois (dernier cours connu). Les actions US passent ici si le relais est installé.
@@ -201,7 +209,7 @@ const DATA={
     if(!Array.isArray(a))throw new Error('format');
     // Jour et plus : on remonte jusqu'au début de Binance (2017), par pages de 1000 bougies
     if(base>=86400){for(let i=0;i<5&&a.length&&a.length%1000===0;i++){try{const older=await bnWsKlines(s,BNI[base],1000,a[0][0]-1);if(!older.length)break;a=older.concat(a)}catch(e){break}}}
-    let bars=a.map(k=>({time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4],vol:+k[5]}));
+    let bars=bnBars(a);
     if(base>=86400)bars=await DATA.olderCrypto(n,bars,base);
     return base===sec?bars:aggregate(bars,sec)},
   // Avant 2017 (ouverture de Binance) : historique Yahoo via le relais, s'il est installé (ex. BTC-USD depuis 2014)
@@ -209,12 +217,32 @@ const DATA={
       const j=await YH.get(`/c?s=${encodeURIComponent(n.replace(/USD$/,'-USD'))}&i=${iv}&r=max`);const old=YH.bars(j,true).filter(x=>x.time<bars[0].time);
       return old.length?old.concat(bars):bars}catch(e){return bars}},
 
+  // Historique plus ancien, à la demande : Binance seulement (au jour et plus, tout est déjà chargé au départ)
+  canOlder(n,sec){return DATA.src(n)==='Binance'&&bnBase(sec)<86400},
+  // Bougies jusqu'à « first » (début de la 1re bougie affichée). Unité regroupée : la 1re bougie est redemandée, elle pouvait être incomplète.
+  async older(n,sec,first){const base=bnBase(sec),end=(base===sec?first:first+sec)*1000-1;
+    const r=await bnPages(BN.map[n],BNI[base],end,first-sec,8);
+    return {bars:(base===sec?r.bars:aggregate(r.bars,sec)).filter(x=>x.time<=first),done:r.done}},
+
   // Direct : appelle cb(bougie) à chaque mise à jour (environ une par seconde). Renvoie une fonction pour arrêter.
-  live(n,sec,cb){const src=DATA.src(n);if(src==='Trésor US')return()=>{};if(src==='Yahoo')return YH.live(n,sec,cb);if(src==='Twelve Data')return TD.live(n,sec,cb);if(!BN.map[n])return()=>{};const s=BN.map[n],base=bnBase(sec);if(!base)return()=>{};let ws,dead=false;
-    const open=()=>{if(dead)return;try{ws=new WebSocket(`${BN.ws}/ws/${s.toLowerCase()}@kline_${BNI[base]}`)}catch(e){return}
-      ws.onmessage=e=>{try{const k=JSON.parse(e.data).k;if(k)cb({time:Math.floor(k.t/1000),open:+k.o,high:+k.h,low:+k.l,close:+k.c,vol:+k.v})}catch(_){}};
-      ws.onclose=()=>{if(!dead)setTimeout(open,3000)}};
-    open();return()=>{dead=true;try{ws&&ws.close()}catch(_){}}},
+  // lost() : coupure trop longue pour être rattrapée, il faut recharger l'historique.
+  live(n,sec,cb,lost){const src=DATA.src(n);if(src==='Trésor US')return()=>{};if(src==='Yahoo')return YH.live(n,sec,cb);if(src==='Twelve Data')return TD.live(n,sec,cb);if(!BN.map[n])return()=>{};const s=BN.map[n],base=bnBase(sec);if(!base)return()=>{};
+    let ws,dead=false,tries=0,queue=null,last=Date.now()/1000,heard=Date.now();  // last : heure de la dernière bougie reçue
+    const give=k=>{last=k.time;cb(k)};
+    // Après une reconnexion : on demande les bougies manquées avant de reprendre le direct (aucun trou)
+    const fill=async sock=>{const wait=queue=[];try{const from=bucket(last,sec),r=await bnPages(s,BNI[base],undefined,from,10);if(dead||sock!==ws)return;
+        queue=null;if(!r.done&&r.bars[0].time>from){if(lost)lost();return}
+        aggregate(r.bars.filter(x=>x.time>=from),sec).forEach(give);wait.forEach(give)}
+      catch(e){if(sock===ws)sock.close()}};  // échec : on reconnecte et on recommence
+    const open=()=>{if(dead)return;let sock;try{sock=ws=new WebSocket(`${BN.ws}/ws/${s.toLowerCase()}@kline_${BNI[base]}`)}catch(e){return}
+      const again=tries++>0;queue=null;heard=Date.now();
+      sock.onopen=()=>{if(again)fill(sock)};
+      sock.onmessage=e=>{if(sock!==ws)return;try{const k=JSON.parse(e.data).k;if(!k)return;heard=Date.now();const x={time:Math.floor(k.t/1000),open:+k.o,high:+k.h,low:+k.l,close:+k.c,vol:+k.v};if(queue)queue.push(x);else give(x)}catch(_){}};
+      sock.onclose=()=>{if(!dead&&sock===ws)setTimeout(open,3000)}};
+    open();
+    // page revenue et flux muet (PC sorti de veille) : on n'attend pas que le navigateur s'en aperçoive
+    const un=onShow(()=>{if(Date.now()-heard<15000)return;const old=ws;open();try{old.close()}catch(_){}});
+    return()=>{dead=true;un();try{ws&&ws.close()}catch(_){}}},
 
   // Prix de la liste de suivi : cb(symbole, dernier prix, prix d'il y a 24 h). Renvoie une fonction pour arrêter.
   tickers(names,cb){const offs=[TD.tickers(names,cb),DATA.bnTickers(names,cb),YH.tickers(names,cb),TSY.tickers(names,cb)];return()=>offs.forEach(f=>f())},

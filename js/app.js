@@ -75,8 +75,9 @@ function makeMain(){
   const o={priceFormat:PF(cur.d),priceScaleId:PS()};
   main=ctype===0?chart.addSeries(LC.CandlestickSeries,{borderVisible:false,...o},0):ctype===1?chart.addSeries(LC.BarSeries,{thinBars:false,...o},0):chart.addSeries(LC.LineSeries,{lineWidth:2,...o},0);
   skin();
-  main.setData(ctype===2?data.map(b=>({time:b.time,value:b.close})):data.map(({time,open,high,low,close})=>({time,open,high,low,close})));
+  main.setData(mainPts());
 }
+const mainPts=()=>ctype===2?data.map(b=>({time:b.time,value:b.close})):data.map(({time,open,high,low,close})=>({time,open,high,low,close}));
 
 /* ---------- Indicateurs ---------- */
 const sma=(a,p)=>{const o=[];let s=0;a.forEach((x,i)=>{s+=x.value;if(i>=p)s-=a[i-p].value;if(i>=p-1)o.push({time:x.time,value:s/p})});return o};
@@ -145,12 +146,28 @@ function buildInd(){
   try{chart.panes().forEach((p,i)=>p.setStretchFactor(i?.28:1))}catch(e){}
   store.set('ind',IND);
 }
+/* Profondeur (Binance) : près de la 1re bougie, on charge la suite plus ancienne, une demande à la fois.
+   MAXB : au-delà, la page deviendrait lourde (indicateurs recalculés en direct sur toutes les bougies). */
+const MAXB=20000;let older=null;  // null : rien à charger pour ce graphe
+const deep=()=>cur.real&&DATA.canOlder(cur.n,tf);
+async function loadOlder(){const o=older;if(!o||!deep())return;const v=chart.timeScale().getVisibleLogicalRange();if(!v||v.from>100)return;
+  cmpS.forEach(cmpFill);if(o.busy||o.done||data.length>=MAXB||Date.now()<o.wait)return;o.busy=true;
+  try{const r=await DATA.older(cur.n,tf,data[0].time);if(o!==older)return;  // actif ou unité changés entre-temps
+    if(!r.bars.some(b=>b.time<data[0].time)){o.done=true;return}
+    o.done=r.done;const n=data.length,end=r.bars[r.bars.length-1].time,ts=chart.timeScale(),at=ts.getVisibleLogicalRange();
+    data=r.bars.concat(data.filter(b=>b.time>end)).slice(-MAXB);
+    main.setData(mainPts());indS.forEach(s=>s.setData(s._fn()));cmpS.forEach(cmpSet);
+    ts.setVisibleLogicalRange({from:at.from+data.length-n,to:at.to+data.length-n});  // les mêmes bougies restent à l'écran
+    cmpS.forEach(cmpFill);legend();setTimeout(loadOlder,200)}
+  catch(e){o.wait=Date.now()+4000;setTimeout(loadOlder,4100)}  // échec : rien ne change, nouvel essai
+  finally{o.busy=false}}
+chart.timeScale().subscribeVisibleLogicalRangeChange(()=>loadOlder());
 /* Comparaison : autres actifs superposés, en % depuis le début de la vue */
 const CMPC=['#ff9800','#e91e63','#00bcd4'];let CMP=store.get('cmp',[]).filter(n=>U[n]),cmpS=[];
 function buildCmp(){cmpS.forEach(x=>chart.removeSeries(x.se));cmpS=[];
   CMP.filter(n=>n!==cur.n).forEach((n,i)=>{const d=gen(U[n],tf),se=chart.addSeries(LC.LineSeries,{color:CMPC[i%3],lineWidth:2,priceScaleId:PS(),priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,title:n},0);
-    se.setData(d.map(b=>({time:b.time,value:b.close})));const x={n,se,d,c:CMPC[i%3]};cmpS.push(x);
-    if(DATA.src(n))DATA.history(n,tf).then(r=>{if(r&&r.length&&cmpS.includes(x)){x.d=r;se.setData(r.map(b=>({time:b.time,value:b.close})))}}).catch(()=>{})});
+    const x={n,se,d,c:CMPC[i%3]};cmpS.push(x);cmpSet(x);
+    if(DATA.src(n))DATA.history(n,tf).then(r=>{if(r&&r.length&&cmpS.includes(x)){x.d=r;cmpSet(x);cmpFill(x)}}).catch(()=>{})});
   chart.priceScale(PS(),0).applyOptions({mode:cmpS.length?2:SC.log?1:0})}
 el('leg').addEventListener('click',e=>{const b=e.target.closest('[data-cx]');if(b)delCmp(b.dataset.cx)});
 // Clic droit sur un indicateur (légende) : paramètres, style, étiquette sur l'échelle, visibilité, masquer, supprimer
@@ -168,6 +185,14 @@ function tickCmp(){cmpS.forEach(x=>{const s=U[x.n],sc=tf,now=Math.floor(Date.now
 function addCmp(n){if(n===cur.n||CMP.includes(n))return;if(CMP.length>=3)CMP.shift();CMP.push(n);store.set('cmp',CMP);buildCmp();legend()}
 function delCmp(n){CMP=CMP.filter(x=>x!==n);store.set('cmp',CMP);buildCmp();legend()}
 el('cmp').onclick=e=>{e.stopPropagation();symSearch(el('cmp'),addCmp)};
+// Une courbe comparée ne commence jamais avant le graphe principal (sinon les positions des dessins se décalent)
+function cmpSet(x){const from=deep()&&data.length?data[0].time:-Infinity;x.se.setData(x.d.filter(b=>b.time>=from).map(b=>({time:b.time,value:b.close})))}
+// Complète une comparaison jusqu'à la 1re bougie du graphe principal
+async function cmpFill(x){const sc=tf,id=loadId,ok=()=>id===loadId&&sc===tf&&cmpS.includes(x);
+  if(x.busy||!deep()||!DATA.canOlder(x.n,sc))return;x.busy=true;
+  try{while(ok()&&x.d[0].time>data[0].time){const r=await DATA.older(x.n,sc,x.d[0].time);if(!ok()||!r.bars.some(b=>b.time<x.d[0].time))break;
+    const end=r.bars[r.bars.length-1].time;x.d=r.bars.concat(x.d.filter(b=>b.time>end));cmpSet(x)}}catch(e){}  // nouvel essai au prochain défilement
+  x.busy=false}
 function tickInd(){indS.forEach(s=>{const a=s._fn();if(a.length)s.update(a[a.length-1])})}
 
 let feedOff=null,loadId=0;
@@ -215,18 +240,19 @@ function loading(on,host=el('wrap'),ch=chart){host.classList.toggle('loading',on
 function noData(msg,btn,act){const w=el('wrap');let o=el('ovl');if(!msg){w.classList.remove('nodata');if(o)o.remove();return}
   if(!o){o=document.createElement('div');o.id='ovl';o.className='ovl';w.appendChild(o)}w.classList.add('nodata');
   o.innerHTML=`<p>${esc(msg)}</p>${btn?`<button class="sbtn pri">${esc(btn)}</button>`:''}`;if(btn)o.querySelector('button').onclick=act}
-async function goReal(){noData(null);const id=++loadId;if(feedOff){feedOff();feedOff=null}const s=cur;s.real=false;s.fail=false;s.liveAt=0;status();if(!DATA.src(s.n)){loading(false);return}
+async function goReal(){noData(null);older=null;const id=++loadId;if(feedOff){feedOff();feedOff=null}const s=cur;s.real=false;s.fail=false;s.liveAt=0;status();if(!DATA.src(s.n)){loading(false);return}
   loading(true);
   try{const b=await DATA.history(s.n,tf,0);if(id!==loadId||!b||!b.length)return;
     data=b;s.live=b[b.length-1].close;s.real=true;s.tries=0;makeMain();buildInd();buildCmp();
     fitView(chart,data.length,150,8);legend();side();status();loading(false);
-    feedOff=DATA.live(s.n,tf,k=>{if(id!==loadId)return;mergeBar(data,k,tf);const l=data[data.length-1];s.live=l.close;s.rt=true;s.liveAt=Date.now();
-      main.update(ctype===2?{time:l.time,value:l.close}:{time:l.time,open:l.open,high:l.high,low:l.low,close:l.close});tickInd()})}
+    if(DATA.canOlder(s.n,tf)){older={wait:0};setTimeout(loadOlder,200)}
+    feedOff=DATA.live(s.n,tf,k=>{if(id!==loadId||bucket(k.time,tf)<data[data.length-1].time)return;mergeBar(data,k,tf);const l=data[data.length-1];s.live=l.close;s.rt=true;s.liveAt=Date.now();
+      main.update(ctype===2?{time:l.time,value:l.close}:{time:l.time,open:l.open,high:l.high,low:l.low,close:l.close});tickInd()},()=>{if(id===loadId)goReal()})}
   catch(e){if(id===loadId){loading(false);const m=e&&e.message;if(m==='daily'){s.fail='daily';status();noData(t_().dailyMsg,t_().dailyBtn,()=>setTf(86400));return}if(m==='relay-old'||m==='relay-refused'){s.fail='relayold';status();return}const again=()=>{s.tries=(s.tries||0)+1;if(s.tries<=4)setTimeout(()=>{if(id===loadId&&cur===s)goReal()},2500*2**s.tries)};  // coupure passagère : nouvel essai après 5, 10, 20 puis 40 s
     if(m&&(m.startsWith('relay')||m==='Failed to fetch')&&(YH.sym(s.n)||TSY.has(s.n))){s.fail='relay';status();noData(t_().failRelay);again();return}if(m==='minute'){s.fail='minute';status();setTimeout(()=>{if(id===loadId)goReal()},62000);return}s.fail=/^(key|quota)$/.test(m)?m:true;status();const T=t_();
     if(s.fail==='key')noData(T.failKey,T.settings,()=>openSettings('data','stdk'));else if(s.fail==='quota')noData(T.failQuota);else{noData(T.failNet);again()}}}}
 function load(keep){
-  data=gen(cur,tf);
+  older=null;data=gen(cur,tf);
   makeMain();buildInd();buildCmp();
   fitView(chart,data.length,150,8);
   if(!keep){D=(DR[cur.n]||[]).map(x=>({...x}));sel=null;hist=[];hi=-1;snap()}
@@ -371,10 +397,11 @@ function render(){
   if(cv.width!==Math.round(W*r)||cv.height!==Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}
   cx.setTransform(cv.width/W,0,0,cv.height/H,0,0);cx.clearRect(0,0,W,H);LBL=[];if(!main||!data.length)return;
   const B=box();cx.save();cx.beginPath();cx.rect(B.x,0,B.w,B.h);cx.clip();
+  const vr=chart.timeScale().getVisibleLogicalRange(),tA=vr?iTime(vr.from-2):-Infinity,tB=vr?iTime(vr.to+2):Infinity,seen=t=>t>=tA&&t<=tB;
   if(indOn('ichi')&&IND.ichi.cloud){const I=ichiC(),bm=new Map(I.B.map(x=>[x.time,x.value]));let prev=null;
-    I.A.forEach(a=>{const bv=bm.get(a.time);if(bv==null){prev=null;return}const x=t2x(a.time),ya=p2y(a.value),yb=p2y(bv);
+    I.A.forEach(a=>{const bv=bm.get(a.time);if(bv==null||!seen(a.time)){prev=null;return}const x=t2x(a.time),ya=p2y(a.value),yb=p2y(bv);
       if(prev&&x!=null&&prev.x!=null&&ya!=null&&yb!=null){cx.fillStyle=a.value>=bv?'rgba(76,175,80,.13)':'rgba(244,67,54,.13)';cx.beginPath();cx.moveTo(prev.x,prev.ya);cx.lineTo(x,ya);cx.lineTo(x,yb);cx.lineTo(prev.x,prev.yb);cx.closePath();cx.fill()}prev={x,ya,yb}})}
-  if(indOn('nday')&&tf<86400){cx.strokeStyle=IND.nday.c;cx.globalAlpha=.55;cx.lineWidth=1;cx.setLineDash([4,4]);ndays().forEach(tm=>{const x=t2x(tm);if(x==null||x<B.x||x>B.x+B.w)return;cx.beginPath();cx.moveTo(Math.round(x)-.5,0);cx.lineTo(Math.round(x)-.5,B.h);cx.stroke()});cx.setLineDash([]);cx.globalAlpha=1}
+  if(indOn('nday')&&tf<86400){cx.strokeStyle=IND.nday.c;cx.globalAlpha=.55;cx.lineWidth=1;cx.setLineDash([4,4]);ndays().forEach(tm=>{if(!seen(tm))return;const x=t2x(tm);if(x==null||x<B.x||x>B.x+B.w)return;cx.beginPath();cx.moveTo(Math.round(x)-.5,0);cx.lineTo(Math.round(x)-.5,B.h);cx.stroke()});cx.setLineDash([]);cx.globalAlpha=1}
   if(!hidden){D.forEach(d=>{if(!d.hid&&visOK(d.vis))drawOne(d,B,d===sel)});if(temp)drawOne(temp,B,false)}
   if(meas){const a=P2(meas.a),b=P2(meas.b);if(a.x!=null&&b.x!=null){const t=t_(),dp=meas.b.p-meas.a.p,pct=dp/meas.a.p*100,col=dp>=0?'#2962ff':'#ef4444',sg=dp>=0?'+':'';
     cx.fillStyle=col;cx.globalAlpha=.16;cx.fillRect(a.x,a.y,b.x-a.x,b.y-a.y);cx.globalAlpha=1;cx.strokeStyle=col;cx.lineWidth=1;
@@ -815,7 +842,7 @@ function drawSettings(){const t=t_(),box=el('settings'),num=([id,k,a,b])=>sRow(i
   el('snot').onchange=e=>{if(e.target.checked)askNotif()};   // la demande d'autorisation exige un geste
   el('stest').onclick=()=>playSnd(el('ssnd').value);
   ABK.ui();el('abdir').onclick=()=>ABK.pick();el('abnow').onclick=()=>ABK.run(true);
-  el('bdl').onclick=()=>{const tx=cfgDump(el('bsec').checked);try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([tx],{type:'application/json'}));a.download='quiet-chart-config.json';document.body.appendChild(a);a.click();a.remove();bst(t.bdlok)}catch(e){bst(t.bfail)}};
+  el('bdl').onclick=()=>{const tx=cfgDump(el('bsec').checked,true);try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([tx],{type:'application/json'}));a.download='quiet-chart-config.json';document.body.appendChild(a);a.click();a.remove();bst(t.bdlok)}catch(e){bst(t.bfail)}};
   el('bim').onclick=()=>el('bin').click();el('bin').onchange=async e=>{const f=e.target.files[0];if(f)importText(await f.text(),f.name.replace(/\.[a-z]+$/i,''))};
   bindKb();el('kreset').onclick=()=>{KB={...DEFK};refreshKb()};
   el('sreset').onclick=()=>{el('sup').value=DEFP.up;el('sdown').value=DEFP.down;el('stz').value=DEFP.tz;el('ssnd').value=DEFP.snd;CHKS.forEach(([id,k])=>el(id).checked=DEFP[k]);NUMS.forEach(([id,k])=>el(id).value=DEFP[k])};
@@ -854,10 +881,11 @@ document.querySelector('header').addEventListener('click',e=>{if(e.target.closes
 /* Sauvegarde de la configuration */
 const bst=m=>{const e=el('bst');if(e)e.textContent=m};
 // withKeys : ajoute la clé Twelve Data et l'adresse du relais (seulement pour le fichier exporté, jamais dans les profils)
-function cfgDump(withKeys){const o={app:'graphes',/* identifiant de format : ne pas changer, les anciennes sauvegardes en dépendent */v:1,at:new Date().toISOString(),data:{}};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('gm2-'))o.data[k.slice(4)]=JSON.parse(localStorage.getItem(k))}}catch(e){}
+// typed : prendre ce qui est affiché dans les réglages, même pas encore enregistré (rien n'est écrit pour autant)
+function cfgDump(withKeys,typed){const o={app:'graphes',/* identifiant de format : ne pas changer, les anciennes sauvegardes en dépendent */v:1,at:new Date().toISOString(),data:{}};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('gm2-'))o.data[k.slice(4)]=JSON.parse(localStorage.getItem(k))}}catch(e){}
   try{const pr=JSON.parse(localStorage.getItem('qc-prof')||'null');if(pr&&Object.keys(pr.all).length>1)o.profiles=pr}catch(e){}
   Object.assign(o.data,{lists:LISTS,list:LIST,alerts:ALS,draw:DR,ind:IND,prefs:P,keys:KEYS,tord:TORD,tfl:TFL,tf,sym:cur.n,lay:LAY,subs:SUBS,lang:L,mode:M});
-  if(withKeys){const k=localStorage.getItem('qc-tdkey'),r=localStorage.getItem('qc-relay');if(k||r)o.secrets={tdkey:k||'',relay:r||''}}return JSON.stringify(o,null,1)}
+  if(withKeys){const val=(id,q)=>{const f=typed&&el(id);return f?f.value.trim():localStorage.getItem(q)||''},k=val('stdk','qc-tdkey'),r=val('srelay','qc-relay');if(k||r)o.secrets={tdkey:k,relay:r}}return JSON.stringify(o,null,1)}
 const ALI={SPX:'US500',SPX500:'US500',SP500:'US500',ES1:'US500',NDX:'US100',NQ1:'US100',DJI:'US30',DJIA:'US30',DE40:'DAX',GER40:'DAX',UKX:'FTSE100',UK100:'FTSE100',NI225:'NIKKEI',JP225:'NIKKEI',PX1:'CAC40',FR40:'CAC40',BTCUSDT:'BTCUSD',ETHUSDT:'ETHUSD',SOLUSDT:'SOLUSD',XRPUSDT:'XRPUSD',GOOG:'GOOGL',BRK_B:'BRK.B',BRKB:'BRK.B',TVC_VIX:'VIX'};
 function importText(txt,name){const t=t_();let o=null;try{o=JSON.parse(txt)}catch(e){}
   if(o&&o.app==='graphes'&&o.data){try{if(o.profiles)localStorage.setItem('qc-prof',JSON.stringify(o.profiles));if(o.secrets){if(o.secrets.tdkey)localStorage.setItem('qc-tdkey',o.secrets.tdkey);if(o.secrets.relay)localStorage.setItem('qc-relay',o.secrets.relay)}Object.entries(o.data).forEach(([k,v])=>localStorage.setItem('gm2-'+k,JSON.stringify(v)))}catch(e){return bst(t.bfail)}bst(t.bimok);setTimeout(()=>location.reload(),400);return}
@@ -880,7 +908,7 @@ const ABK={WEEK:7*86400000,FILE:'quiet-chart-sauvegarde.json',
     const when=s.last?new Date(s.last).toLocaleDateString(L==='fr'?'fr-FR':'en-US',{day:'numeric',month:'long',year:'numeric'}):t.abnever;
     el('ablast').textContent=t.ablast.replace('{w}',when);ABK.msg(ABK.fs()?(s.dir?t.abwhere.replace('{d}',s.dir):t.abnodir):t.abdl)},
   // force : sauvegarde tout de suite (clic) ; sinon seulement si la dernière date de plus de 7 jours
-  async run(force){const s=ABK.get();if(!force&&(!s.on||Date.now()-s.last<ABK.WEEK))return;const t=t_(),tx=cfgDump(force&&el('bsec')?el('bsec').checked:store.get('bsec',true));
+  async run(force){const s=ABK.get();if(!force&&(!s.on||Date.now()-s.last<ABK.WEEK))return;const t=t_(),tx=cfgDump(force&&el('bsec')?el('bsec').checked:store.get('bsec',true),force);
     if(ABK.fs()){let h=null;try{h=await ABK.handle()}catch(e){}
       if(!h){if(force)return ABK.pick();return ABK.ask(t.abask1)}
       let p='prompt';try{p=await h.queryPermission({mode:'readwrite'})}catch(e){}
@@ -978,7 +1006,10 @@ function makeSub(i){const c=document.createElement('div');c.className='cell sub'
   loadSub(o);return o}
 function loadSub(o){const cf=SUBS[o.i],s=U[cf.s]||U.US500;o.data=gen(s,cf.tf);if(o.off){o.off();o.off=null}o.real=false;const id=o.lid=(o.lid||0)+1;loading(!!DATA.src(s.n),o.c,o.ch);
   if(DATA.src(s.n))DATA.history(s.n,cf.tf).then(r=>{if(id===o.lid)loading(false,o.c);if(!r||!r.length||id!==o.lid)return;o.data=r;o.real=true;o.se.setData(r.map(({time,open,high,low,close})=>({time,open,high,low,close})));fitView(o.ch,r.length,120,6);
-    o.off=DATA.live(s.n,cf.tf,k=>{if(id!==o.lid)return;mergeBar(o.data,k,cf.tf);const l=o.data[o.data.length-1];o.se.update({time:l.time,open:l.open,high:l.high,low:l.low,close:l.close})})}).catch(()=>{if(id===o.lid)loading(false,o.c)});
+    // coupure trop longue : l'historique est repris sans effacer ce qui est affiché, avec un nouvel essai s'il échoue
+    let busy=false;const again=()=>{if(id!==o.lid)return;DATA.history(s.n,cf.tf).then(h=>{busy=false;if(id!==o.lid||!h||!h.length)return;o.data=h;o.se.setData(h.map(({time,open,high,low,close})=>({time,open,high,low,close})))}).catch(()=>setTimeout(again,10000))};
+    o.off=DATA.live(s.n,cf.tf,k=>{if(id!==o.lid)return;mergeBar(o.data,k,cf.tf);const l=o.data[o.data.length-1];o.se.update({time:l.time,open:l.open,high:l.high,low:l.low,close:l.close})},
+      ()=>{if(!busy){busy=true;again()}})}).catch(()=>{if(id===o.lid)loading(false,o.c)});
   if(o.se)o.ch.removeSeries(o.se);o.ch.applyOptions(subOpts(cf.tf));
   o.se=o.ch.addSeries(LC.CandlestickSeries,{borderVisible:false,upColor:P.up,downColor:P.down,wickUpColor:P.up,wickDownColor:P.down,priceLineVisible:P.pl,priceFormat:PF(s.d)});
   o.se.setData(o.data.map(({time,open,high,low,close})=>({time,open,high,low,close})));fitView(o.ch,o.data.length,120,6);
