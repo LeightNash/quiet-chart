@@ -27,6 +27,9 @@ for(const [nom,lang,sym,err,wait,stop,lab] of [
   ok(nom+' : 4 essais (5, 10, 20, 40 s) puis arrêt annoncé',(await txt(p))===stop&&await p.evaluate(()=>__n===5&&__d.join()==='5000,10000,20000,40000'),await txt(p));
   await p.waitForTimeout(1200);ok(nom+' : plus aucun essai après l’arrêt',await p.evaluate(()=>__n===5));
   ok(nom+' : bouton',!!(await p.$(btn))&&(await p.textContent(btn))===lab);
+  // changer de langue pendant l'arrêt : message et bouton suivent, sans relancer d'essai
+  const autre=await p.evaluate(()=>{const n=__n;el('lang').click();const t=t_(),o=el('ovl');const r=[t.stopRelay,t.stopNet].includes(o.querySelector('p').textContent)&&o.querySelector('button').textContent===t.retry&&__n===n;el('lang').click();return r});
+  ok(nom+' : le message d’arrêt suit la langue',autre&&(await txt(p))===stop);
   await p.click(btn);await p.waitForTimeout(30);
   ok(nom+' : le bouton relance un cycle d’essais',(await txt(p)).includes(wait)&&await p.evaluate(()=>__n>=6));
   await p.waitForSelector(btn,{timeout:8000}).catch(()=>{});

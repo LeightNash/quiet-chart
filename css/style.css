@@ -247,7 +247,6 @@ aside{position:relative}#split{position:absolute;left:-4px;top:0;bottom:0;width:
 .wel .wl{color:var(--acc);text-decoration:none}.wel .wl:hover{text-decoration:underline}
 .wel .row2{display:flex;flex-wrap:wrap;gap:8px}.wel .row2 .inp{flex:1 1 200px}.wel .row2 .sbtn{flex:none}.wel li .sbtn{margin-left:8px}
 .wst{margin:0;font-size:12px;color:var(--mute);min-height:1em}.wst.ok{color:var(--ok)}.wst.ko{color:var(--down)}
-/* rappel de sauvegarde : le texte passe à la ligne, le bouton dessous */
 .brand img{display:block;-webkit-user-drag:none;user-select:none}
 /* interrupteur : une vraie case à cocher, dessinée en CSS (class="tg") */
 input[type=checkbox].tg{appearance:none;-webkit-appearance:none;position:relative;width:40px;height:24px;margin:0;border:0;border-radius:12px;background:#4a4f5e;cursor:pointer;flex:none}

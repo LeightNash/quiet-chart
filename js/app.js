@@ -236,10 +236,10 @@ function skel(){const d=document.createElement('div');d.className='skel';d.setAt
 function loading(on,host=el('wrap'),ch=chart){host.classList.toggle('loading',on);clearTimeout(host._lt);if(!on)return;host._lt=setTimeout(()=>host.classList.remove('loading'),8000);
   let sk=host.querySelector(':scope>.skel');if(!sk)host.appendChild(sk=skel());const side=ch===chart?PS():'right';sk.classList.toggle('left',side==='left');
   const size=()=>{try{const w=ch.priceScale(side).width(),h=ch.timeScale().height();if(w)sk.style.setProperty('--ps',w+'px');if(h)sk.style.setProperty('--th',h+'px')}catch(e){}};size();requestAnimationFrame(size)}
-// Message au centre du graphe à la place des bougies (ex. taux seulement en journalier)
-function noData(msg,btn,act){const w=el('wrap');let o=el('ovl');if(!msg){w.classList.remove('nodata');if(o)o.remove();return}
+// Message au centre du graphe à la place des bougies (ex. taux seulement en journalier). msg et btn sont des clés de i18n.js : lang() réaffiche le message dans la nouvelle langue
+function noData(msg,btn,act){const w=el('wrap'),t=t_();let o=el('ovl');noData.last=[msg,btn,act];if(!msg){w.classList.remove('nodata');if(o)o.remove();return}
   if(!o){o=document.createElement('div');o.id='ovl';o.className='ovl';w.appendChild(o)}w.classList.add('nodata');
-  o.innerHTML=`<p>${esc(msg)}</p>${btn?`<button class="sbtn pri">${esc(btn)}</button>`:''}`;if(btn)o.querySelector('button').onclick=act}
+  o.innerHTML=`<p>${esc(t[msg])}</p>${btn?`<button class="sbtn pri">${esc(t[btn])}</button>`:''}`;if(btn)o.querySelector('button').onclick=act}
 async function goReal(){noData(null);older=null;const id=++loadId;if(feedOff){feedOff();feedOff=null}const s=cur;s.real=false;s.fail=false;s.liveAt=0;status();if(!DATA.src(s.n)){loading(false);return}
   loading(true);
   try{const b=await DATA.history(s.n,tf,0);if(id!==loadId||!b||!b.length)return;
@@ -248,11 +248,11 @@ async function goReal(){noData(null);older=null;const id=++loadId;if(feedOff){fe
     if(DATA.canOlder(s.n,tf)){older={wait:0};setTimeout(loadOlder,200)}
     feedOff=DATA.live(s.n,tf,k=>{if(id!==loadId||bucket(k.time,tf)<data[data.length-1].time)return;mergeBar(data,k,tf);const l=data[data.length-1];s.live=l.close;s.rt=true;s.liveAt=Date.now();
       main.update(ctype===2?{time:l.time,value:l.close}:{time:l.time,open:l.open,high:l.high,low:l.low,close:l.close});tickInd()},()=>{if(id===loadId)goReal()})}
-  catch(e){if(id===loadId){loading(false);const m=e&&e.message;if(m==='daily'){s.fail='daily';status();noData(t_().dailyMsg,t_().dailyBtn,()=>setTf(86400));return}if(m==='relay-old'||m==='relay-refused'){s.fail='relayold';status();return}
+  catch(e){if(id===loadId){loading(false);const m=e&&e.message;if(m==='daily'){s.fail='daily';status();noData('dailyMsg','dailyBtn',()=>setTf(86400));return}if(m==='relay-old'||m==='relay-refused'){s.fail='relayold';status();return}
     // coupure passagère : nouvel essai après 5, 10, 20 puis 40 s ; ensuite les essais s'arrêtent et le message propose un bouton
-    const again=(msg,stop)=>{if((s.tries||0)>=4)return noData(stop,t_().retry,()=>{s.tries=0;goReal()});s.tries=(s.tries||0)+1;noData(msg);setTimeout(()=>{if(id===loadId&&cur===s)goReal()},2500*2**s.tries)};
-    if(m&&(m.startsWith('relay')||m==='Failed to fetch')&&(YH.sym(s.n)||TSY.has(s.n))){s.fail='relay';status();again(t_().failRelay,t_().stopRelay);return}if(m==='minute'){s.fail='minute';status();setTimeout(()=>{if(id===loadId)goReal()},62000);return}s.fail=/^(key|quota)$/.test(m)?m:true;status();const T=t_();
-    if(s.fail==='key')noData(T.failKey,T.settings,()=>openSettings('data','stdk'));else if(s.fail==='quota')noData(T.failQuota);else again(T.failNet,T.stopNet)}}}
+    const again=(msg,stop)=>{if((s.tries||0)>=4)return noData(stop,'retry',()=>{s.tries=0;goReal()});s.tries=(s.tries||0)+1;noData(msg);setTimeout(()=>{if(id===loadId&&cur===s)goReal()},2500*2**s.tries)};
+    if(m&&(m.startsWith('relay')||m==='Failed to fetch')&&(YH.sym(s.n)||TSY.has(s.n))){s.fail='relay';status();again('failRelay','stopRelay');return}if(m==='minute'){s.fail='minute';status();setTimeout(()=>{if(id===loadId)goReal()},62000);return}s.fail=/^(key|quota)$/.test(m)?m:true;status();
+    if(s.fail==='key')noData('failKey','settings',()=>openSettings('data','stdk'));else if(s.fail==='quota')noData('failQuota');else again('failNet','stopNet')}}}
 function load(keep){
   older=null;data=gen(cur,tf);
   makeMain();buildInd();buildCmp();
@@ -924,7 +924,7 @@ const ABK={WEEK:7*86400000,FILE:'quiet-chart-sauvegarde.json',
     if(!done)try{ABK.dl(tx)}catch(e){return ABK.msg(t.abfail)}
     ABK.set({last:Date.now()});ABK.ui()}};
 setTimeout(()=>{if(!FIRST)ABK.run(false)},4000);  // pas de téléchargement pendant l'écran d'accueil
-setInterval(()=>ABK.run(false),3600000);  // page laissée ouverte : vérifie toutes les heures
+setInterval(()=>{if(!FIRST)ABK.run(false)},3600000);  // page laissée ouverte : vérifie toutes les heures
 /* Écran d'accueil (premier lancement, ou menu « … » > Assistant de configuration) :
    importer une sauvegarde, puis la clé Twelve Data et le relais, chacun avec ses liens et un test immédiat. Tout est facultatif. */
 const LNK={tdReg:'https://twelvedata.com/register',tdKey:'https://twelvedata.com/account/api-keys',cfReg:'https://dash.cloudflare.com/sign-up',cfWork:'https://dash.cloudflare.com/?to=/:account/workers-and-pages/create'};
@@ -1035,7 +1035,7 @@ function layMenu(btn){const m=el('menu');menu.dataset.k='lay';m.innerHTML=`<div 
 function setMode(){document.documentElement.dataset.mode=M;skin();buildInd();bar()}
 el('mode').onclick=()=>{M=M==='dark'?'light':'dark';store.set('mode',M);if(cfgOn())keepView(setMode);else setMode()};
 function lang(){document.documentElement.lang=L;[['cmp','cmpb'],['ind','ind'],['alb','alert'],['layb','lay'],['gear','settings'],['instb','install']].forEach(([i,k])=>{const n=el(i);if(n)n.title=t_()[k]});document.querySelectorAll('[data-t]').forEach(n=>{n.textContent=t_()[n.dataset.t]});
-  skin();SUBO.forEach(loadSub);clock();el('lang').textContent=L==='fr'?'EN':'FR';status();profBtn();el('pill').title=t_().qinfo;tools();list();side();legend();bar();chip();if(cfgOn())redrawSettings()}
+  skin();SUBO.forEach(loadSub);clock();el('lang').textContent=L==='fr'?'EN':'FR';status();profBtn();el('pill').title=t_().qinfo;tools();list();side();legend();bar();chip();if(el('ovl'))noData(...noData.last);if(cfgOn())redrawSettings()}
 el('lang').onclick=()=>{L=L==='fr'?'en':'fr';store.set('lang',L);if(cfgOn())keepView(lang);else lang()};
 
 /* Glisser-déposer pour réorganiser */

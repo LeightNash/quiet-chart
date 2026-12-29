@@ -23,6 +23,11 @@ ok('bouton « Fermer l’assistant »',(await p.textContent('#dok'))==='Fermer l
 await p.reload();await W(1500);ok('pas d’écran d’accueil au 2e lancement',!(await p.isVisible('#dlg')));
 await p.click('#hmore').catch(()=>{});await p.evaluate(()=>el('hmore').click());await W();
 ok('assistant dans le menu « … »',/Assistant de configuration/.test(await p.textContent('#menu')));await p.keyboard.press('Escape');
+// accueil laissé ouvert : la vérification de chaque heure ne télécharge rien
+{const c2=await b.newContext({viewport:{width:1300,height:850}});await mock(c2,{abk:true});await c2.addInitScript(()=>{window.__iv=[];const o=window.setInterval;window.setInterval=(f,d,...a)=>{__iv.push([f,d]);return o(f,d,...a)};delete window.showDirectoryPicker});
+const a=await c2.newPage();let n=0;a.on('download',()=>n++);await a.route('**/lightweight-charts*',r=>r.fulfill({path:LWC,contentType:'application/javascript'}));await a.goto(URL);await a.waitForTimeout(1500);
+const vu=await a.evaluate(()=>{const h=__iv.filter(x=>x[1]===3600000);h.forEach(x=>x[0]());return h.length===1&&!!document.querySelector('.wel')});await a.waitForTimeout(800);
+ok('accueil laissé ouvert une heure : aucun téléchargement',vu&&n===0,String(n));await c2.close()}
 // sauvegarde importée depuis l'accueil
 const cfg=JSON.stringify({app:'graphes',v:1,data:{lists:[{id:'fav',items:['ETHUSD']}],sym:'ETHUSD'},secrets:{tdkey:'cle-importee',relay:'https://relais.test'}});
 const q=await ctx.newPage();await q.addInitScript(()=>{if(!sessionStorage.getItem('q')){localStorage.clear();sessionStorage.setItem('q','1');sessionStorage.setItem('t','1');localStorage.setItem('qc-abk','{"on":false}')}});await q.route('**/lightweight-charts*',r=>r.fulfill({path:LWC,contentType:'application/javascript'}));
@@ -43,7 +48,7 @@ ok('polices : fichiers présents et dans la copie hors ligne',pol.length===7&&po
 // copie hors ligne : petit serveur local, puis réseau coupé ; la bibliothèque de graphiques vient de node_modules (aucun appel à unpkg)
 {const root=path.resolve(__dirname,'..'),T={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css',png:'image/png',woff2:'font/woff2',webmanifest:'application/manifest+json'};
 const srv=require('http').createServer((q,r)=>{const u=decodeURIComponent(q.url.split('?')[0]).slice(1)||'index.html',f=path.join(root,u);if(!f.startsWith(root)||!fs.existsSync(f)||!fs.statSync(f).isFile()){r.statusCode=404;return r.end()}r.writeHead(200,{'content-type':T[path.extname(f).slice(1)]||'application/octet-stream','cache-control':'no-store'});r.end(fs.readFileSync(f))});
-await new Promise(k=>srv.listen(0,'localhost',k));const base='http://localhost:'+srv.address().port+'/';
+await new Promise(k=>srv.listen(0,'127.0.0.1',k));const base='http://127.0.0.1:'+srv.address().port+'/';
 process.env.PLAYWRIGHT_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS='1';
 const c=await b.newContext();await mock(c);await c.route('**/unpkg.com/**',r=>r.fulfill({path:LWC,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}}));
 const o=await c.newPage(),oe=[];o.on('pageerror',e=>oe.push(e.message));await o.goto(base);await o.evaluate(()=>navigator.serviceWorker.ready);await o.waitForTimeout(800);
