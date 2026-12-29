@@ -248,9 +248,11 @@ async function goReal(){noData(null);older=null;const id=++loadId;if(feedOff){fe
     if(DATA.canOlder(s.n,tf)){older={wait:0};setTimeout(loadOlder,200)}
     feedOff=DATA.live(s.n,tf,k=>{if(id!==loadId||bucket(k.time,tf)<data[data.length-1].time)return;mergeBar(data,k,tf);const l=data[data.length-1];s.live=l.close;s.rt=true;s.liveAt=Date.now();
       main.update(ctype===2?{time:l.time,value:l.close}:{time:l.time,open:l.open,high:l.high,low:l.low,close:l.close});tickInd()},()=>{if(id===loadId)goReal()})}
-  catch(e){if(id===loadId){loading(false);const m=e&&e.message;if(m==='daily'){s.fail='daily';status();noData(t_().dailyMsg,t_().dailyBtn,()=>setTf(86400));return}if(m==='relay-old'||m==='relay-refused'){s.fail='relayold';status();return}const again=()=>{s.tries=(s.tries||0)+1;if(s.tries<=4)setTimeout(()=>{if(id===loadId&&cur===s)goReal()},2500*2**s.tries)};  // coupure passagère : nouvel essai après 5, 10, 20 puis 40 s
-    if(m&&(m.startsWith('relay')||m==='Failed to fetch')&&(YH.sym(s.n)||TSY.has(s.n))){s.fail='relay';status();noData(t_().failRelay);again();return}if(m==='minute'){s.fail='minute';status();setTimeout(()=>{if(id===loadId)goReal()},62000);return}s.fail=/^(key|quota)$/.test(m)?m:true;status();const T=t_();
-    if(s.fail==='key')noData(T.failKey,T.settings,()=>openSettings('data','stdk'));else if(s.fail==='quota')noData(T.failQuota);else{noData(T.failNet);again()}}}}
+  catch(e){if(id===loadId){loading(false);const m=e&&e.message;if(m==='daily'){s.fail='daily';status();noData(t_().dailyMsg,t_().dailyBtn,()=>setTf(86400));return}if(m==='relay-old'||m==='relay-refused'){s.fail='relayold';status();return}
+    // coupure passagère : nouvel essai après 5, 10, 20 puis 40 s ; ensuite les essais s'arrêtent et le message propose un bouton
+    const again=(msg,stop)=>{if((s.tries||0)>=4)return noData(stop,t_().retry,()=>{s.tries=0;goReal()});s.tries=(s.tries||0)+1;noData(msg);setTimeout(()=>{if(id===loadId&&cur===s)goReal()},2500*2**s.tries)};
+    if(m&&(m.startsWith('relay')||m==='Failed to fetch')&&(YH.sym(s.n)||TSY.has(s.n))){s.fail='relay';status();again(t_().failRelay,t_().stopRelay);return}if(m==='minute'){s.fail='minute';status();setTimeout(()=>{if(id===loadId)goReal()},62000);return}s.fail=/^(key|quota)$/.test(m)?m:true;status();const T=t_();
+    if(s.fail==='key')noData(T.failKey,T.settings,()=>openSettings('data','stdk'));else if(s.fail==='quota')noData(T.failQuota);else again(T.failNet,T.stopNet)}}}
 function load(keep){
   older=null;data=gen(cur,tf);
   makeMain();buildInd();buildCmp();
@@ -895,7 +897,7 @@ function importText(txt,name){const t=t_();let o=null;try{o=JSON.parse(txt)}catc
   bst(t.btv.replace('{n}',got.length).replace('{m}',miss.length)+(miss.length?' '+miss.slice(0,12).join(', ')+(miss.length>12?', etc.':''):''))}
 /* Sauvegarde automatique chaque semaine (configuration complète, avec la clé et le relais si la case est cochée).
    Chrome / Edge : écrit « quiet-chart-sauvegarde.json » dans un dossier choisi une fois (le dossier est gardé dans IndexedDB).
-   Autres navigateurs : télécharge un fichier daté. Ne marche que quand la page est ouverte (aucun serveur). Réglage dans qc-abk. */
+   Sans dossier, accès expiré ou autre navigateur : télécharge un fichier daté, sans rien demander. Ne marche que quand la page est ouverte (aucun serveur). Réglage dans qc-abk. */
 const ABK={WEEK:7*86400000,FILE:'quiet-chart-sauvegarde.json',
   get(){try{return {on:true,last:0,dir:'',...JSON.parse(localStorage.getItem('qc-abk')||'{}')}}catch(e){return {on:true,last:0,dir:''}}},
   set(p){try{localStorage.setItem('qc-abk',JSON.stringify({...ABK.get(),...p}))}catch(e){}},
@@ -907,20 +909,22 @@ const ABK={WEEK:7*86400000,FILE:'quiet-chart-sauvegarde.json',
   ui(){const t=t_(),s=ABK.get(),d=el('abdir');if(!d)return;d.style.display=ABK.fs()?'':'none';
     const when=s.last?new Date(s.last).toLocaleDateString(L==='fr'?'fr-FR':'en-US',{day:'numeric',month:'long',year:'numeric'}):t.abnever;
     el('ablast').textContent=t.ablast.replace('{w}',when);ABK.msg(ABK.fs()?(s.dir?t.abwhere.replace('{d}',s.dir):t.abnodir):t.abdl)},
-  // force : sauvegarde tout de suite (clic) ; sinon seulement si la dernière date de plus de 7 jours
+  // fichier daté dans les téléchargements
+  dl(tx){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([tx],{type:'application/json'}));a.href=u;a.download='quiet-chart-sauvegarde-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)},
+  // force : sauvegarde tout de suite (clic), quitte à demander le dossier ou l'autorisation.
+  // Sinon, seulement si la dernière date de plus de 7 jours, et sans jamais rien demander : dossier inaccessible = fichier téléchargé.
   async run(force){const s=ABK.get();if(!force&&(!s.on||Date.now()-s.last<ABK.WEEK))return;const t=t_(),tx=cfgDump(force&&el('bsec')?el('bsec').checked:store.get('bsec',true),force);
+    let done=false;
     if(ABK.fs()){let h=null;try{h=await ABK.handle()}catch(e){}
-      if(!h){if(force)return ABK.pick();return ABK.ask(t.abask1)}
-      let p='prompt';try{p=await h.queryPermission({mode:'readwrite'})}catch(e){}
-      if(p!=='granted'){if(!force)return ABK.ask(t.abask2.replace('{d}',h.name));try{p=await h.requestPermission({mode:'readwrite'})}catch(e){}if(p!=='granted')return ABK.msg(t.abfail)}
-      try{const f=await h.getFileHandle(ABK.FILE,{create:true}),w=await f.createWritable();await w.write(tx);await w.close()}catch(e){return ABK.msg(t.abfail)}}
-    else{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([tx],{type:'application/json'}));a.download='quiet-chart-sauvegarde-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove()}catch(e){return ABK.msg(t.abfail)}}
-    ABK.set({last:Date.now()});ABK.ui();if(!force)ABK.note(t.abdone)},
-  // petit message en bas à droite, avec un bouton si un clic est nécessaire (le navigateur exige un clic pour réautoriser le dossier)
-  note(m,btn,act){const d=document.createElement('div');d.className='toast abn';d.innerHTML=`<div class="abt">${esc(m)}</div><button class="abx" aria-label="${esc(t_().shut)}">${ico('x')}</button>${btn?`<button class="sbtn pri">${esc(btn)}</button>`:''}`;
-    d.querySelector('.abx').onclick=()=>d.remove();if(btn)d.querySelector('.pri').onclick=()=>{d.remove();act()};el('toasts').prepend(d);setTimeout(()=>d.remove(),btn?60000:8000)},
-  ask(m){const s=ABK.get();if(Date.now()-(s.asked||0)<86400000)return;ABK.set({asked:Date.now()});ABK.note(m,t_().abgo,()=>ABK.run(true))}};  // rappel au plus une fois par jour
-setTimeout(()=>{if(!FIRST)ABK.run(false)},4000);  // pas de rappel par-dessus l'écran d'accueilsetInterval(()=>ABK.run(false),3600000);
+      if(!h&&force)return ABK.pick();
+      if(h){let p='prompt';try{p=await h.queryPermission({mode:'readwrite'})}catch(e){}
+        if(p!=='granted'&&force){try{p=await h.requestPermission({mode:'readwrite'})}catch(e){}}
+        if(p==='granted')try{const f=await h.getFileHandle(ABK.FILE,{create:true}),w=await f.createWritable();await w.write(tx);await w.close();done=true}catch(e){}
+        if(!done&&force)return ABK.msg(t.abfail)}}
+    if(!done)try{ABK.dl(tx)}catch(e){return ABK.msg(t.abfail)}
+    ABK.set({last:Date.now()});ABK.ui()}};
+setTimeout(()=>{if(!FIRST)ABK.run(false)},4000);  // pas de téléchargement pendant l'écran d'accueil
+setInterval(()=>ABK.run(false),3600000);  // page laissée ouverte : vérifie toutes les heures
 /* Écran d'accueil (premier lancement, ou menu « … » > Assistant de configuration) :
    importer une sauvegarde, puis la clé Twelve Data et le relais, chacun avec ses liens et un test immédiat. Tout est facultatif. */
 const LNK={tdReg:'https://twelvedata.com/register',tdKey:'https://twelvedata.com/account/api-keys',cfReg:'https://dash.cloudflare.com/sign-up',cfWork:'https://dash.cloudflare.com/?to=/:account/workers-and-pages/create'};

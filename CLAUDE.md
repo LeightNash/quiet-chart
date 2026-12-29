@@ -107,7 +107,7 @@ Clés `localStorage` préfixées `gm2-` (exportées) :
 
 Clés `qc-` (jamais dans `data`) : `qc-tdkey` (clé), `qc-relay` (relais), `qc-welcome` (accueil déjà vu), `qc-abk` (sauvegarde auto), `qc-tdday`, `qc-tdq`, `qc-yq` (compteurs et prix mémorisés), `qc-prof` (profils, exportés à part).
 
-Sauvegarde automatique hebdomadaire : module `ABK` dans `app.js`, réglage dans `qc-abk` (`on`, `last`, `dir`, `asked`). Chrome/Edge : File System Access API, dossier choisi une fois et gardé dans IndexedDB (`quiet-chart` > `kv` > `dir`), fichier `quiet-chart-sauvegarde.json` réécrit chaque semaine ; si l'autorisation a expiré, un rappel (au plus une fois par jour) demande un clic, obligatoire pour le navigateur. Autres navigateurs : téléchargement d'un fichier daté. Contenu = `cfgDump()`, avec `secrets` si la case de la clé est cochée. Dans les tests, `mock()` coupe la sauvegarde auto (sauf `o.abk`).
+Sauvegarde automatique hebdomadaire : module `ABK` dans `app.js`, réglage dans `qc-abk` (`on`, `last`, `dir`). Chrome/Edge : File System Access API, dossier choisi une fois et gardé dans IndexedDB (`quiet-chart` > `kv` > `dir`), fichier `quiet-chart-sauvegarde.json` réécrit chaque semaine ; sans dossier, accès expiré ou écriture ratée : téléchargement d'un fichier daté, comme sur les autres navigateurs. Jamais de rappel ni de message : seuls les boutons des réglages peuvent demander le dossier ou l'autorisation. Vérifiée 4 s après l'ouverture, puis toutes les heures. Contenu = `cfgDump()`, avec `secrets` si la case de la clé est cochée. Dans les tests, `mock()` coupe la sauvegarde auto (sauf `o.abk`).
 
 Format d'export : `{ "app": "graphes", "v": 1, "at": "<date ISO>", "data": { "<clé sans préfixe>": <valeur>, … }, "profiles"?: …, "secrets"?: { "tdkey", "relay" } }`. `secrets` n'est écrit que si la case « Inclure ma clé… » est cochée (cochée par défaut) ; l'import le restaure. Ne mets jamais `secrets` dans les profils.
 
@@ -154,6 +154,7 @@ Chaque test affiche `PASS` ou `FAIL` puis un total. Tout doit être en `PASS`. D
 - `historique.test.js` : défilement vers le passé (position gardée, fin, limite, échec, changement d'actif), coupures du direct, export des champs affichés.
 - `budget.test.js` : consommation de crédits Twelve Data en temps accéléré.
 - `accueil.test.js` : écran d'accueil (clé, relais, import), appli installable, couleurs des bougies.
+- `pannes.test.js` : essais automatiques puis bouton « Réessayer », ménage des copies hors ligne (`sw.js`).
 - `profils.test.js`, `tour.test.js` : profils, sauvegarde avec ou sans clé, sauvegarde automatique (dossier simulé), parcours complet.
 
 Quand tu ajoutes une fonction, ajoute au moins un test qui l'utilise comme un humain (clics, touches) et vérifie qu'aucune erreur JavaScript n'apparaît.

@@ -248,9 +248,6 @@ aside{position:relative}#split{position:absolute;left:-4px;top:0;bottom:0;width:
 .wel .row2{display:flex;flex-wrap:wrap;gap:8px}.wel .row2 .inp{flex:1 1 200px}.wel .row2 .sbtn{flex:none}.wel li .sbtn{margin-left:8px}
 .wst{margin:0;font-size:12px;color:var(--mute);min-height:1em}.wst.ok{color:var(--ok)}.wst.ko{color:var(--down)}
 /* rappel de sauvegarde : le texte passe à la ligne, le bouton dessous */
-.toast.abn{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;max-width:340px}
-.toast.abn .abt{min-width:0;overflow-wrap:anywhere;line-height:1.4;font-size:14px}
-.toast.abn .abx{margin:0;align-self:start}.toast.abn .pri{grid-column:1/-1;justify-self:start;margin:0}
 .brand img{display:block;-webkit-user-drag:none;user-select:none}
 /* interrupteur : une vraie case à cocher, dessinée en CSS (class="tg") */
 input[type=checkbox].tg{appearance:none;-webkit-appearance:none;position:relative;width:40px;height:24px;margin:0;border:0;border-radius:12px;background:#4a4f5e;cursor:pointer;flex:none}
